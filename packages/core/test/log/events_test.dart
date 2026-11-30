@@ -20,6 +20,7 @@ void main() {
       categoryId: 'research',
       plannedMin: 90,
       start: z(2026, 11, 8, 9),
+      title: 'Deep research block',
     ),
     SessionCompleted(
       sessionId: 's1',

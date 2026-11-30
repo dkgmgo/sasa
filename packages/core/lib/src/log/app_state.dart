@@ -13,6 +13,7 @@ final class ActiveSession {
     required this.plannedMin,
     required this.start,
     required this.device,
+    this.title,
   });
 
   final String sessionId;
@@ -24,6 +25,9 @@ final class ActiveSession {
   /// Device the session runs on.
   final String device;
 
+  /// Null for sessions started before titles were logged.
+  final String? title;
+
   @override
   bool operator ==(Object other) =>
       other is ActiveSession &&
@@ -32,11 +36,19 @@ final class ActiveSession {
       other.categoryId == categoryId &&
       other.plannedMin == plannedMin &&
       other.start == start &&
-      other.device == device;
+      other.device == device &&
+      other.title == title;
 
   @override
-  int get hashCode =>
-      Object.hash(sessionId, activityId, categoryId, plannedMin, start, device);
+  int get hashCode => Object.hash(
+    sessionId,
+    activityId,
+    categoryId,
+    plannedMin,
+    start,
+    device,
+    title,
+  );
 }
 
 /// A suggestion that was shown or skipped, at [at].
@@ -410,6 +422,7 @@ final class _Folder {
             plannedMin: p.plannedMin,
             start: p.start,
             device: e.device,
+            title: p.title,
           ),
         );
       case SessionEnded():

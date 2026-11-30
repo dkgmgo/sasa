@@ -5,6 +5,10 @@ import 'package:sasa_core/sasa_core.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'category_style.dart';
+import 'focus/focus_controller.dart';
+import 'focus/focus_screen.dart';
+import 'suggest/suggest_controller.dart';
+import 'suggest/suggest_sheet.dart';
 import 'theme/pwani.dart';
 import 'theme/shapes.dart';
 import 'today_controller.dart';
@@ -234,18 +238,48 @@ List<(IconData, String)> loadErrors(TodayController c) {
   ];
 }
 
-/// Placeholder until suggestions exist.
+/// "I'm free": suggestions for the free time now. While a focus session
+/// runs, it shows the session instead and opens its timer.
 class ImFreeButton extends StatelessWidget {
-  const ImFreeButton({super.key});
+  const ImFreeButton({
+    super.key,
+    required this.suggest,
+    required this.focus,
+    required this.zone,
+  });
+
+  final SuggestController suggest;
+  final FocusController focus;
+  final tz.Location zone;
 
   @override
-  Widget build(BuildContext context) => FloatingActionButton.extended(
-    onPressed: () => showMessage(
-      context,
-      'Suggestions for free time are coming in a later version.',
-    ),
-    icon: const Icon(Icons.bolt),
-    label: const Text("I'm free"),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: focus,
+    builder: (context, _) {
+      final run = focus.run;
+      if (run != null) {
+        final left = run.timer.remaining(focus.clock.now());
+        return FloatingActionButton.extended(
+          onPressed: () => openFocus(context, focus: focus),
+          icon: const Icon(Icons.timer_outlined),
+          label: Text(
+            left == Duration.zero
+                ? "Time's up · ${run.title}"
+                : 'Focus · ${formatMinutes((left.inSeconds / 60).ceil())} left',
+          ),
+        );
+      }
+      return FloatingActionButton.extended(
+        onPressed: () => openSuggestions(
+          context,
+          suggest: suggest,
+          focus: focus,
+          zone: zone,
+        ),
+        icon: const Icon(Icons.bolt),
+        label: const Text("I'm free"),
+      );
+    },
   );
 }
 

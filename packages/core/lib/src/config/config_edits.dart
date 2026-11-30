@@ -61,7 +61,8 @@ abstract final class ConfigEdits {
     );
   };
 
-  /// Removes the category [id] and every rule that points at it.
+  /// Removes the category [id] and every rule and suggestion template that
+  /// points at it.
   static ConfigEdit removeCategory(String id) => (c) {
     if (c.categoryById(id) == null) {
       throw ConfigEditConflict('Category $id no longer exists');
@@ -74,6 +75,10 @@ abstract final class ConfigEdits {
       rules: [
         for (final r in c.rules)
           if (r.categoryId != id) r,
+      ],
+      templates: [
+        for (final t in c.templates)
+          if (t.categoryId != id) t,
       ],
     );
   };

@@ -28,6 +28,7 @@ final class MappingRule {
     this.priority = 0,
     this.durationMin,
     this.energy,
+    this.minChunkMin,
   });
 
   factory MappingRule.fromJson(Json json) => MappingRule(
@@ -37,6 +38,7 @@ final class MappingRule {
     priority: json.req<int>('priority'),
     durationMin: json.opt<int>('durationMin'),
     energy: json.optEnum('energy', Energy.values),
+    minChunkMin: json.opt<int>('minChunkMin'),
   );
 
   final MatchField field;
@@ -50,6 +52,10 @@ final class MappingRule {
   /// Overrides the category's default energy.
   final Energy? energy;
 
+  /// Smallest piece a matched task may be split into when it does not fit
+  /// a free block whole; null: never split.
+  final int? minChunkMin;
+
   Json toJson() => {
     'field': field.name,
     'pattern': pattern,
@@ -57,6 +63,7 @@ final class MappingRule {
     'priority': priority,
     if (durationMin != null) 'durationMin': durationMin,
     if (energy != null) 'energy': energy!.name,
+    if (minChunkMin != null) 'minChunkMin': minChunkMin,
   };
 
   @override
@@ -67,11 +74,19 @@ final class MappingRule {
       other.categoryId == categoryId &&
       other.priority == priority &&
       other.durationMin == durationMin &&
-      other.energy == energy;
+      other.energy == energy &&
+      other.minChunkMin == minChunkMin;
 
   @override
-  int get hashCode =>
-      Object.hash(field, pattern, categoryId, priority, durationMin, energy);
+  int get hashCode => Object.hash(
+    field,
+    pattern,
+    categoryId,
+    priority,
+    durationMin,
+    energy,
+    minChunkMin,
+  );
 
   @override
   String toString() =>

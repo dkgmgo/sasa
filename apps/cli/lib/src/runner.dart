@@ -11,6 +11,7 @@ import 'context.dart';
 import 'notifier.dart';
 import 'secrets.dart';
 import 'status.dart';
+import 'suggest_command.dart';
 import 'timer_commands.dart';
 
 /// Exit code for invalid usage (same convention as `sysexits.h` EX_USAGE).
@@ -75,9 +76,7 @@ Future<int> runSasa(
         ..addCommand(BriefCommand(s))
         ..addCommand(TickCommand(s))
         ..addCommand(InstallTimersCommand(s))
-        ..addCommand(
-          _StubCommand('suggest', 'Print the top suggestion for now.', out),
-        )
+        ..addCommand(SuggestCommand(s))
         ..addCommand(
           _StubCommand('report', 'Generate the weekly report.', out),
         );

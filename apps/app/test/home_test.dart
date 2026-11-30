@@ -58,6 +58,7 @@ String tagOf(WidgetTester tester, String title) {
 void main() {
   late MemoryFolderAccess access;
   late MemoryDeviceSettings settings;
+  late FakeClock clock;
 
   void setSize(WidgetTester tester, Size size) {
     tester.view.physicalSize = size;
@@ -71,11 +72,12 @@ void main() {
     Size size = const Size(420, 2000),
     List<TaskItem> moreTasks = const [],
     ThemeMode themeMode = ThemeMode.system,
+    DateTime? at,
   }) async {
     setSize(tester, size);
     access = MemoryFolderAccess();
     final folder = SasaFolder(access.folder(syncA.ref));
-    final clock = FakeClock(p(9, 10, 30));
+    clock = FakeClock(at ?? p(9, 10, 30));
     await folder.saveConfig(
       AppConfig.defaults(clock: clock).copyWith(rules: [phdRule]),
     );
@@ -131,6 +133,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<AppState> loggedState() async => (await SasaFolder(
+    access.folder(syncA.ref),
+  ).eventLog(deviceId: 'reader', clock: clock).load()).state;
+
+  /// Like pumpAndSettle, for screens with a running one-second timer.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
   group('Today', () {
     testWidgets('timeline, free time, all-day events and due tasks', (
       tester,
@@ -169,11 +182,130 @@ void main() {
       expect(find.text('6 unclassified items'), findsOneWidget);
     });
 
-    testWidgets("I'm free is a placeholder for now", (tester) async {
+    testWidgets("I'm free shows one suggestion with why chips", (tester) async {
       await start(tester);
       await tester.tap(find.text("I'm free"));
-      await tester.pump();
-      expect(find.textContaining('later version'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Free now · 3 h 25, until 13:55'), findsOneWidget);
+      // Tasks are unclassified: the templates are suggested.
+      expect(find.text('Deep research block'), findsOneWidget);
+      expect(find.text('best time: 09:00–12:00'), findsOneWidget);
+      expect(find.text('Research: 0 min/15 h this week'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
+      expect(find.text('Start just 10 min'), findsOneWidget);
+      final state = await loggedState();
+      expect(state.shown.map((s) => s.activityId), ['template:deep-research']);
+    });
+
+    testWidgets('two rerolls, then a choice among the three', (tester) async {
+      await start(tester);
+      await tester.tap(find.text("I'm free"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Another one'));
+      await tester.pumpAndSettle();
+      expect(find.text('Write blog'), findsOneWidget);
+      await tester.tap(find.text('Another one'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read next paper from queue'), findsOneWidget);
+      await tester.tap(find.text('Show me the choices'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick one of these 3'), findsOneWidget);
+      for (final t in [
+        'Deep research block',
+        'Write blog',
+        'Read next paper from queue',
+      ]) {
+        expect(find.text(t), findsOneWidget);
+      }
+      expect(find.text('Start'), findsNWidgets(3));
+      expect(find.text('Another one'), findsNothing);
+      final state = await loggedState();
+      expect(state.shown, hasLength(3));
+      // Same fake instant: the log orders them by id, not as tapped.
+      expect(state.skips.map((s) => s.activityId).toSet(), {
+        'template:deep-research',
+        'template:blog',
+        'template:read-paper',
+      });
+    });
+
+    testWidgets('Start runs the timer; Done logs the session', (tester) async {
+      await start(tester);
+      await tester.tap(find.text("I'm free"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start'));
+      await settle(tester);
+      expect(find.text('Focus'), findsOneWidget);
+      expect(find.text('1:30:00'), findsOneWidget);
+      expect(
+        (await loggedState()).activeSessions.values.single.title,
+        'Deep research block',
+      );
+
+      clock.advance(const Duration(minutes: 40));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('50:00'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'related work');
+      await tester.tap(find.text('Done'));
+      await settle(tester);
+      final state = await loggedState();
+      expect(state.activeSessions, isEmpty);
+      final s = state.sessions.single;
+      expect(s.completed, isTrue);
+      expect(s.duration, const Duration(minutes: 40));
+      expect(s.note, 'related work');
+      expect(find.text("I'm free"), findsOneWidget);
+    });
+
+    testWidgets("just 10 min: time's up, extend, abandon", (tester) async {
+      await start(tester);
+      await tester.tap(find.text("I'm free"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start just 10 min'));
+      await settle(tester);
+      expect(find.text('10:00'), findsOneWidget);
+
+      // Back on Today, the button shows the running session.
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.text('Focus · 10 min left'), findsOneWidget);
+      await tester.tap(find.text('Focus · 10 min left'));
+      await settle(tester);
+
+      clock.advance(const Duration(minutes: 10));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text("Time's up"), findsOneWidget);
+      await tester.tap(find.text('Extend 15 min'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('15:00'), findsOneWidget);
+
+      clock.advance(const Duration(minutes: 3));
+      await tester.tap(find.text('Abandon'));
+      await settle(tester);
+      final s = (await loggedState()).sessions.single;
+      expect(s.completed, isFalse);
+      expect(s.duration, const Duration(minutes: 13));
+    });
+
+    testWidgets('busy now: says when the next block is, asks how long', (
+      tester,
+    ) async {
+      await start(tester, at: p(9, 14, 30));
+      await tester.tap(find.text("I'm free"));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Your calendar says you are busy now. Next free: 16:05–16:25.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('30 min'));
+      await tester.pumpAndSettle();
+      expect(find.text('Free for 30 min'), findsOneWidget);
+      // Blog and reading tie as 30-min chunks; the id breaks the tie.
+      expect(find.text('Write blog'), findsOneWidget);
+      expect(find.text('30 min of 1 h'), findsOneWidget);
     });
 
     testWidgets('the unclassified card opens the inbox', (tester) async {

@@ -154,8 +154,10 @@ void main() {
         priority: 10,
         durationMin: 60,
         energy: Energy.medium,
+        minChunkMin: 30,
       );
       expect(roundTrip(rule.toJson(), MappingRule.fromJson), rule);
+      expect(rule.toJson()['minChunkMin'], 30);
       const plain = MappingRule(
         field: MatchField.calendar,
         pattern: 'Cours',
@@ -207,8 +209,53 @@ void main() {
         source: ActivitySource.teachingPrep,
         due: DateTime.utc(2026, 11, 12),
         refId: 't1',
+        minChunkMin: 20,
       );
       expect(roundTrip(b.toJson(), Activity.fromJson), b);
+      expect(a.toJson().containsKey('minChunkMin'), isFalse);
+    });
+  });
+
+  group('ActivityTemplate', () {
+    test('round-trips JSON, optional fields absent', () {
+      const full = ActivityTemplate(
+        id: 'news',
+        title: 'News/veille',
+        categoryId: 'news',
+        durationMin: 20,
+        energy: Energy.low,
+        minChunkMin: 10,
+        maxPerDay: 1,
+      );
+      expect(roundTrip(full.toJson(), ActivityTemplate.fromJson), full);
+      const plain = ActivityTemplate(
+        id: 'blog',
+        title: 'Write blog',
+        categoryId: 'writing',
+        durationMin: 60,
+      );
+      expect(roundTrip(plain.toJson(), ActivityTemplate.fromJson), plain);
+      expect(plain.toJson().keys, {'id', 'title', 'categoryId', 'durationMin'});
+    });
+
+    test('rejects a non-positive duration, chunk or cap', () {
+      final base = const ActivityTemplate(
+        id: 't',
+        title: 'T',
+        categoryId: 'c',
+        durationMin: 30,
+      ).toJson();
+      for (final (key, value) in [
+        ('durationMin', 0),
+        ('minChunkMin', 0),
+        ('maxPerDay', -1),
+      ]) {
+        expect(
+          () => ActivityTemplate.fromJson({...base, key: value}),
+          throwsFormatException,
+          reason: key,
+        );
+      }
     });
   });
 

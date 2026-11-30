@@ -192,9 +192,16 @@ final class FakeBriefNotifier implements BriefNotifier {
   /// The pending brief; cleared by [cancel].
   ({String title, String body, tz.TZDateTime at, bool exact})? pending;
 
+  void Function()? onOpenFocus;
+
   @override
-  Future<void> init({void Function()? onOpenToday}) async =>
-      this.onOpenToday = onOpenToday;
+  Future<void> init({
+    void Function()? onOpenToday,
+    void Function()? onOpenFocus,
+  }) async {
+    this.onOpenToday = onOpenToday;
+    this.onOpenFocus = onOpenFocus;
+  }
 
   @override
   Future<void> schedule({

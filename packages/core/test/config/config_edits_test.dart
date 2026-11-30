@@ -96,6 +96,12 @@ void main() {
       expect(out.rules, [phd]);
     });
 
+    test('removeCategory drops its suggestion templates too', () {
+      final out = ConfigEdits.removeCategory('news')(base);
+      expect(out.templates.map((t) => t.categoryId), isNot(contains('news')));
+      expect(out.templates, hasLength(base.templates.length - 1));
+    });
+
     test('removeCategory fails when it is already gone', () {
       expect(
         () => ConfigEdits.removeCategory('nope')(base),

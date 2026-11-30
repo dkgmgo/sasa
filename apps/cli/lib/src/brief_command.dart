@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:sasa_core/sasa_core.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -60,7 +61,7 @@ final class BriefCommand extends Command<int> {
       return 0;
     }
 
-    final (events, tasks) = await _load(ctx, config, zone, now);
+    final (events, tasks) = await loadDay(s, globalResults!, ctx, zone, now);
     final brief = BriefRenderer(clock: s.clock).render(
       config: config,
       events: events ?? const [],
@@ -78,46 +79,48 @@ final class BriefCommand extends Command<int> {
     }
     return 0;
   }
+}
 
-  /// Today's events and the tasks; null for what could not be loaded.
-  Future<(List<CalEvent>?, List<TaskItem>?)> _load(
-    FolderContext ctx,
-    AppConfig config,
-    tz.Location zone,
-    DateTime now,
-  ) async {
-    final g = globalResults!;
-    final secrets = await findCalDavAccount(
-      env: s.env,
-      envFilePath: g.option('secrets-file') ?? defaultEnvFile(s.env),
-      keyring: s.keyring,
-      syncFolder: ctx.path,
+/// The events of [now]'s local day and the tasks, from the CalDAV account
+/// found for this machine; null for what could not be loaded (explained on
+/// `s.err`).
+Future<(List<CalEvent>?, List<TaskItem>?)> loadDay(
+  CliServices s,
+  ArgResults g,
+  FolderContext ctx,
+  tz.Location zone,
+  DateTime now,
+) async {
+  final secrets = await findCalDavAccount(
+    env: s.env,
+    envFilePath: g.option('secrets-file') ?? defaultEnvFile(s.env),
+    keyring: s.keyring,
+    syncFolder: ctx.path,
+  );
+  secrets.warnings.forEach(s.err.writeln);
+  final account = secrets.account;
+  if (account == null) {
+    s.err.writeln(
+      'No CalDAV account: no events or tasks are read. Run '
+      '`sasa status` for where it is looked up.',
     );
-    secrets.warnings.forEach(s.err.writeln);
-    final account = secrets.account;
-    if (account == null) {
-      s.err.writeln(
-        'No CalDAV account: the brief has no events or tasks. Run '
-        '`sasa status` for where it is looked up.',
-      );
-      return (null, null);
-    }
-    final source = s.sourceFor(account, zone);
-    final day = TodayWindow.of(now, zone);
-    Future<T?> attempt<T>(String what, Future<T> Function() load) async {
-      try {
-        return await load().timeout(sourceTimeout);
-      } on TimeoutException {
-        s.err.writeln('Could not load $what: the server did not answer.');
-      } on Exception catch (e) {
-        s.err.writeln('Could not load $what: $e');
-      }
-      return null;
-    }
-
-    return (
-      await attempt('events', () => source.events(day.dayStart, day.dayEnd)),
-      await attempt('tasks', source.tasks),
-    );
+    return (null, null);
   }
+  final source = s.sourceFor(account, zone);
+  final day = TodayWindow.of(now, zone);
+  Future<T?> attempt<T>(String what, Future<T> Function() load) async {
+    try {
+      return await load().timeout(sourceTimeout);
+    } on TimeoutException {
+      s.err.writeln('Could not load $what: the server did not answer.');
+    } on Exception catch (e) {
+      s.err.writeln('Could not load $what: $e');
+    }
+    return null;
+  }
+
+  return (
+    await attempt('events', () => source.events(day.dayStart, day.dayEnd)),
+    await attempt('tasks', source.tasks),
+  );
 }

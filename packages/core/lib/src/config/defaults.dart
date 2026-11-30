@@ -1,3 +1,4 @@
+import '../models/activity_template.dart';
 import '../models/category.dart';
 import '../models/energy.dart';
 import '../models/local_time.dart';
@@ -56,5 +57,38 @@ List<Category> defaultCategories() => List.unmodifiable([
     weeklyTargetMin: 60,
     defaultEnergy: Energy.low,
     defaultDurationMin: 30,
+  ),
+]);
+
+/// The starter suggestion templates, so there is always something to
+/// suggest even with an empty task list.
+List<ActivityTemplate> defaultTemplates() => List.unmodifiable(const [
+  ActivityTemplate(
+    id: 'deep-research',
+    title: 'Deep research block',
+    categoryId: 'research',
+    durationMin: 90,
+    minChunkMin: 45,
+  ),
+  ActivityTemplate(
+    id: 'read-paper',
+    title: 'Read next paper from queue',
+    categoryId: 'reading',
+    durationMin: 45,
+    minChunkMin: 25,
+  ),
+  ActivityTemplate(
+    id: 'news',
+    title: 'News/veille',
+    categoryId: 'news',
+    durationMin: 20,
+    maxPerDay: 1,
+  ),
+  ActivityTemplate(
+    id: 'blog',
+    title: 'Write blog',
+    categoryId: 'writing',
+    durationMin: 60,
+    minChunkMin: 30,
   ),
 ]);

@@ -11,6 +11,7 @@ final class Classification {
     required this.durationMin,
     required this.energy,
     required this.rule,
+    this.minChunkMin,
   });
 
   final String categoryId;
@@ -23,6 +24,9 @@ final class Classification {
 
   /// The rule that matched.
   final MappingRule rule;
+
+  /// The rule's smallest chunk: the item may be split down to it.
+  final int? minChunkMin;
 }
 
 /// An item together with its classification.
@@ -120,6 +124,7 @@ final class Categoriser {
         durationMin: r.rule.durationMin ?? category.defaultDurationMin,
         energy: r.rule.energy ?? category.defaultEnergy,
         rule: r.rule,
+        minChunkMin: r.rule.minChunkMin,
       );
     }
     return null;

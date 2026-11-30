@@ -65,6 +65,20 @@ void main() {
       expect(s1.activeSessions.keys, ['s1']);
       expect(s1.activeSessions['s1']!.plannedMin, 60);
       expect(s1.activeSessions['s1']!.device, 'linux-1');
+      expect(s1.activeSessions['s1']!.title, isNull);
+
+      final titled = SessionStarted(
+        sessionId: 's9',
+        activityId: 'a',
+        categoryId: 'research',
+        plannedMin: 25,
+        start: t0,
+        title: 'Deep research block',
+      );
+      expect(
+        AppState.fold([ev(t0, titled)]).activeSessions['s9']!.title,
+        'Deep research block',
+      );
 
       final end = t0.add(const Duration(minutes: 50));
       final s2 = AppState.fold([start, ev(end, completed('s1', t0, end))]);

@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'categories_screen.dart';
 import 'category_editor.dart';
 import 'data_controller.dart';
+import 'focus/focus_controller.dart';
 import 'inbox_screen.dart';
 import 'rule_editor.dart';
 import 'rules_screen.dart';
+import 'suggest/suggest_controller.dart';
 import 'today_controller.dart';
 import 'today_screen.dart';
 
@@ -21,11 +23,15 @@ class HomeShell extends StatefulWidget {
     required this.today,
     required this.onOpenSettings,
     required this.onOpenSetup,
+    required this.suggest,
+    required this.focus,
     this.showToday,
   });
 
   final DataController data;
   final TodayController today;
+  final SuggestController suggest;
+  final FocusController focus;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenSetup;
 
@@ -91,7 +97,11 @@ class _HomeShellState extends State<HomeShell> {
   Widget? _fab(BuildContext context) {
     final hasConfig = widget.data.config != null;
     return switch (_tab) {
-      HomeTab.today => const ImFreeButton(),
+      HomeTab.today => ImFreeButton(
+        suggest: widget.suggest,
+        focus: widget.focus,
+        zone: widget.today.zone,
+      ),
       HomeTab.categories when hasConfig => FloatingActionButton.extended(
         onPressed: () => openCategoryEditor(context, data: widget.data),
         icon: const Icon(Icons.add),

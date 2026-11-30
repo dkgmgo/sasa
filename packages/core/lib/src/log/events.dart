@@ -144,6 +144,7 @@ final class SessionStarted extends EventPayload {
     required this.categoryId,
     required this.plannedMin,
     required DateTime start,
+    this.title,
   }) : start = utcInstant(start) {
     if (plannedMin < 0) throw ArgumentError('plannedMin must be ≥ 0');
   }
@@ -154,6 +155,7 @@ final class SessionStarted extends EventPayload {
     categoryId: j.req<String>('categoryId'),
     plannedMin: j.req<int>('plannedMin'),
     start: j.reqInstant('start'),
+    title: j.opt<String>('title'),
   );
 
   static const typeName = 'session.started';
@@ -163,6 +165,10 @@ final class SessionStarted extends EventPayload {
   final String categoryId;
   final int plannedMin;
   final DateTime start;
+
+  /// What the session is about, so another device (or this one after a
+  /// restart) can show it. Absent in events written before it existed.
+  final String? title;
 
   @override
   String get type => typeName;
@@ -174,6 +180,7 @@ final class SessionStarted extends EventPayload {
     'categoryId': categoryId,
     'plannedMin': plannedMin,
     'start': instantToJson(start),
+    if (title != null) 'title': title,
   };
 }
 

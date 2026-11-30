@@ -16,6 +16,7 @@ final class Activity {
     required this.source,
     DateTime? due,
     this.refId,
+    this.minChunkMin,
   }) : due = due == null ? null : utcInstant(due);
 
   factory Activity.fromJson(Json json) => Activity(
@@ -27,6 +28,7 @@ final class Activity {
     source: json.reqEnum('source', ActivitySource.values),
     due: json.optInstant('due'),
     refId: json.opt<String>('refId'),
+    minChunkMin: json.opt<int>('minChunkMin'),
   );
 
   final String id;
@@ -40,6 +42,10 @@ final class Activity {
   /// Id of the underlying item (task uid, nudge id, paper id, …).
   final String? refId;
 
+  /// Smallest piece this activity may be split into to fit a shorter free
+  /// block; null: it is only suggested whole.
+  final int? minChunkMin;
+
   Json toJson() => {
     'id': id,
     'title': title,
@@ -49,6 +55,7 @@ final class Activity {
     'source': source.name,
     if (due != null) 'due': instantToJson(due!),
     if (refId != null) 'refId': refId,
+    if (minChunkMin != null) 'minChunkMin': minChunkMin,
   };
 
   @override
@@ -61,7 +68,8 @@ final class Activity {
       other.energy == energy &&
       other.source == source &&
       other.due == due &&
-      other.refId == refId;
+      other.refId == refId &&
+      other.minChunkMin == minChunkMin;
 
   @override
   int get hashCode => Object.hash(
@@ -73,6 +81,7 @@ final class Activity {
     source,
     due,
     refId,
+    minChunkMin,
   );
 
   @override

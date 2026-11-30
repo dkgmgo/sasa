@@ -14,6 +14,9 @@ import 'src/brief/brief_scheduler.dart';
 import 'src/caldav_account.dart';
 import 'src/data_controller.dart';
 import 'src/device_settings.dart';
+import 'src/focus/focus_controller.dart';
+import 'src/focus/focus_notifier.dart';
+import 'src/focus/focus_screen.dart';
 import 'src/folder_access.dart';
 import 'src/home_shell.dart';
 import 'src/secret_store.dart';
@@ -22,6 +25,7 @@ import 'src/setup_controller.dart';
 import 'src/setup_screen.dart';
 import 'src/source_controller.dart';
 import 'src/source_setup.dart';
+import 'src/suggest/suggest_controller.dart';
 import 'src/theme/pwani.dart';
 import 'src/theme_controller.dart';
 import 'src/today_controller.dart';
@@ -43,8 +47,10 @@ Future<void> main() async {
   final clock = FunctionClock(DateTime.now);
   final themeMode = await settings.themeMode();
   BriefNotifier? notifier;
+  FocusNotifier focusNotifier = const NoFocusNotifier();
   if (isAndroid) {
     notifier = LocalBriefNotifier();
+    focusNotifier = LocalFocusNotifier();
     try {
       await registerBackgroundTick();
     } on Exception catch (e) {
@@ -63,8 +69,12 @@ Future<void> main() async {
     testCalDav: testCalDavAccount,
     zone: zone,
     briefNotifier: notifier,
+    focusNotifier: focusNotifier,
   );
-  await notifier?.init(onOpenToday: services.openToday);
+  await notifier?.init(
+    onOpenToday: services.openToday,
+    onOpenFocus: services.openFocus,
+  );
   runApp(SasaApp(services: services));
 }
 
@@ -82,6 +92,7 @@ final class AppServices {
     this.testCalDav,
     ThemeMode? themeMode,
     BriefNotifier? briefNotifier,
+    FocusNotifier focusNotifier = const NoFocusNotifier(),
   }) : theme = ThemeController(settings, initial: themeMode),
        data = DataController(settings: settings, access: access, clock: clock),
        sources = SourceController(
@@ -97,6 +108,8 @@ final class AppServices {
       clock: clock,
       fallbackZone: zone,
     );
+    suggest = SuggestController(data: data, today: today, clock: clock);
+    focus = FocusController(data: data, clock: clock, notifier: focusNotifier);
     brief = briefNotifier == null
         ? null
         : BriefController(
@@ -115,6 +128,12 @@ final class AppServices {
   final SourceController sources;
   late final TodayController today;
 
+  /// "I'm free": suggestions for now.
+  late final SuggestController suggest;
+
+  /// The focus session running on this device.
+  late final FocusController focus;
+
   /// Schedules the morning brief notification (Android; Linux uses the
   /// `sasa` timers). Null when not available.
   late final BriefController? brief;
@@ -129,6 +148,19 @@ final class AppServices {
   void openToday() {
     navigatorKey.currentState?.popUntil((r) => r.isFirst);
     todayRequests.value++;
+  }
+
+  /// Shows the timer of the running focus session (its notification was
+  /// tapped).
+  void openFocus() {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    nav.popUntil((r) => r.isFirst);
+    if (focus.active) {
+      nav.push(
+        MaterialPageRoute<void>(builder: (_) => FocusScreen(focus: focus)),
+      );
+    }
   }
 
   /// The app came back to the foreground.
@@ -262,6 +294,8 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => HomeShell(
     data: services.data,
     today: services.today,
+    suggest: services.suggest,
+    focus: services.focus,
     showToday: services.todayRequests,
     onOpenSetup: () => _openSetup(context),
     onOpenSettings: () => Navigator.of(context).push(

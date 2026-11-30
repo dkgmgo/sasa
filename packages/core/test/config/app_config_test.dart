@@ -45,6 +45,22 @@ void main() {
       expect(config.nudges, isEmpty);
     });
 
+    test('starter templates, one per kind of work', () {
+      expect(config.templates.map((t) => (t.title, t.categoryId)), [
+        ('Deep research block', 'research'),
+        ('Read next paper from queue', 'reading'),
+        ('News/veille', 'news'),
+        ('Write blog', 'writing'),
+      ]);
+      final news = config.templates.firstWhere((t) => t.id == 'news');
+      expect(news.durationMin, 20);
+      expect(news.maxPerDay, 1);
+      expect(config.templates.map((t) => t.id).toSet(), hasLength(4));
+      for (final t in config.templates) {
+        expect(config.categoryById(t.categoryId), isNotNull, reason: t.id);
+      }
+    });
+
     test('default time zone resolves', () {
       expect(locationFor(config.timeZone).name, 'Europe/Paris');
     });
@@ -103,6 +119,23 @@ void main() {
       final json = encodeDecode(full)..remove('inboxIgnored');
       expect(AppConfig.fromJson(json).inboxIgnored, isEmpty);
       expect(config.inboxIgnored, isEmpty);
+    });
+
+    test('templates are optional: files without them get the defaults', () {
+      final json = encodeDecode(full)..remove('templates');
+      expect(AppConfig.fromJson(json).templates, defaultTemplates());
+    });
+
+    test('an empty template list stays empty', () {
+      final none = config.copyWith(templates: const []);
+      expect(AppConfig.fromJson(encodeDecode(none)).templates, isEmpty);
+    });
+
+    test('duplicate template ids are rejected', () {
+      final json = encodeDecode(config);
+      final list = json['templates']! as List<Object?>;
+      json['templates'] = [...list, list.first];
+      expect(() => AppConfig.fromJson(json), throwsFormatException);
     });
 
     test('an inboxIgnored entry must be a calendar or a list', () {

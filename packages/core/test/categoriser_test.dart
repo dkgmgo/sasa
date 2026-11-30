@@ -210,6 +210,7 @@ void main() {
             categoryId: 'research',
             durationMin: 25,
             energy: Energy.low,
+            minChunkMin: 15,
           ),
         ],
         categories: categories,
@@ -217,6 +218,7 @@ void main() {
       final r = c.classifyTask(task(listName: 'PhD'))!;
       expect(r.durationMin, 25);
       expect(r.energy, Energy.low);
+      expect(r.minChunkMin, 15);
       expect(r.rule.pattern, 'PhD');
     });
 
@@ -235,6 +237,7 @@ void main() {
       final r = c.classifyTask(task(listName: 'PhD'))!;
       expect(r.durationMin, research.defaultDurationMin);
       expect(r.energy, research.defaultEnergy);
+      expect(r.minChunkMin, isNull);
     });
   });
 

@@ -23,6 +23,8 @@ tools/radicale-test/up.sh # test CalDAV server on 127.0.0.1:5232
 - Sasa's own data (settings shared between devices, event logs, reports) goes in a `Sasa/` folder inside a folder you already sync (Syncthing or Nextcloud). Each device appends only to its own `Sasa/devices/<device-id>/log-YYYY-MM.jsonl`.
 - Passwords never go in the synced folder.
 
+See [How suggestions are picked](packages/core/README.md#how-suggestions-are-picked) for the rules behind "I'm free" and `sasa suggest`.
+
 ## Disclaimer
 
-This app has been coded with the help of AI tools.
+This app has been coded with the help of AI tools and I had no prior knowledge on Flutter and Dart

@@ -2,6 +2,7 @@ import '../brief/brief_settings.dart';
 import '../clock.dart';
 import '../free_blocks.dart';
 import '../json.dart';
+import '../models/activity_template.dart';
 import '../models/category.dart';
 import '../models/inbox_ignore.dart';
 import '../models/mapping_rule.dart';
@@ -35,8 +36,10 @@ final class AppConfig {
     required List<Nudge> nudges,
     required this.weights,
     List<InboxIgnore> inboxIgnored = const [],
+    List<ActivityTemplate>? templates,
     BriefSettings? brief,
-  }) : brief = brief ?? BriefSettings.defaults(),
+  }) : templates = List.unmodifiable(templates ?? defaultTemplates()),
+       brief = brief ?? BriefSettings.defaults(),
        updatedAt = utcInstant(updatedAt),
        inboxIgnored = List.unmodifiable(inboxIgnored),
        categories = List.unmodifiable(categories),
@@ -45,6 +48,12 @@ final class AppConfig {
     final ids = <String>{};
     for (final c in categories) {
       if (!ids.add(c.id)) throw ArgumentError('Duplicate category id ${c.id}');
+    }
+    final templateIds = <String>{};
+    for (final t in this.templates) {
+      if (!templateIds.add(t.id)) {
+        throw ArgumentError('Duplicate template id ${t.id}');
+      }
     }
   }
 
@@ -83,6 +92,19 @@ final class AppConfig {
         throw FormatException('Duplicate category id ${c.id}');
       }
     }
+    final templates = switch (data.opt<List<Object?>>('templates')) {
+      // Absent in files written before templates existed: the starters.
+      null => null,
+      final list => [
+        for (final e in list) ActivityTemplate.fromJson(asJson(e)),
+      ],
+    };
+    final templateIds = <String>{};
+    for (final t in templates ?? const <ActivityTemplate>[]) {
+      if (!templateIds.add(t.id)) {
+        throw FormatException('Duplicate template id ${t.id}');
+      }
+    }
     return AppConfig(
       updatedAt: data.reqInstant('updatedAt'),
       timeZone: data.req<String>('timeZone'),
@@ -96,6 +118,7 @@ final class AppConfig {
         null => const [],
         final list => [for (final e in list) InboxIgnore.fromJson(asJson(e))],
       },
+      templates: templates,
       // Optional: absent in files written before it existed.
       brief: switch (data.optObject('brief')) {
         null => null,
@@ -124,6 +147,9 @@ final class AppConfig {
   /// Calendars and lists hidden from the Unclassified inbox for now.
   final List<InboxIgnore> inboxIgnored;
 
+  /// Standing activities the suggester offers besides tasks and nudges.
+  final List<ActivityTemplate> templates;
+
   /// When the morning brief is sent.
   final BriefSettings brief;
 
@@ -143,6 +169,7 @@ final class AppConfig {
     List<Nudge>? nudges,
     SuggesterWeights? weights,
     List<InboxIgnore>? inboxIgnored,
+    List<ActivityTemplate>? templates,
     BriefSettings? brief,
   }) => AppConfig(
     updatedAt: updatedAt ?? this.updatedAt,
@@ -153,6 +180,7 @@ final class AppConfig {
     nudges: nudges ?? this.nudges,
     weights: weights ?? this.weights,
     inboxIgnored: inboxIgnored ?? this.inboxIgnored,
+    templates: templates ?? this.templates,
     brief: brief ?? this.brief,
   );
 
@@ -166,6 +194,7 @@ final class AppConfig {
     'nudges': [for (final n in nudges) n.toJson()],
     'weights': weights.toJson(),
     'inboxIgnored': [for (final i in inboxIgnored) i.toJson()],
+    'templates': [for (final t in templates) t.toJson()],
     'brief': brief.toJson(),
   };
 
@@ -180,6 +209,7 @@ final class AppConfig {
       listEquals(other.nudges, nudges) &&
       other.weights == weights &&
       listEquals(other.inboxIgnored, inboxIgnored) &&
+      listEquals(other.templates, templates) &&
       other.brief == brief;
 
   @override
@@ -192,6 +222,7 @@ final class AppConfig {
     Object.hashAll(nudges),
     weights,
     Object.hashAll(inboxIgnored),
+    Object.hashAll(templates),
     brief,
   );
 }

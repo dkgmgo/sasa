@@ -1,6 +1,8 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../focus/focus_notifier.dart';
+
 /// Id of the (single) scheduled brief notification.
 const int briefNotificationId = 1;
 
@@ -10,8 +12,12 @@ const String briefPayload = 'today';
 /// Shows and schedules the brief notification (Android).
 abstract interface class BriefNotifier {
   /// Prepares the plugin; [onOpenToday] runs when the user taps the brief
-  /// while the app is running.
-  Future<void> init({void Function()? onOpenToday});
+  /// while the app is running, [onOpenFocus] when they tap a focus-timer
+  /// notification.
+  Future<void> init({
+    void Function()? onOpenToday,
+    void Function()? onOpenFocus,
+  });
 
   /// Schedules the brief at [at], replacing any scheduled one. Exact when
   /// the system allows it (see [canScheduleExact]), else within a window.
@@ -54,13 +60,18 @@ final class LocalBriefNotifier implements BriefNotifier {
       >();
 
   @override
-  Future<void> init({void Function()? onOpenToday}) async {
+  Future<void> init({
+    void Function()? onOpenToday,
+    void Function()? onOpenFocus,
+  }) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_notification'),
       ),
-      onDidReceiveNotificationResponse: (r) {
-        if (r.payload == briefPayload) onOpenToday?.call();
+      onDidReceiveNotificationResponse: (r) => switch (r.payload) {
+        briefPayload => onOpenToday?.call(),
+        focusPayload => onOpenFocus?.call(),
+        _ => null,
       },
     );
   }
