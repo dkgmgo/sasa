@@ -19,7 +19,9 @@ import '../models/energy.dart';
 import '../models/free_block.dart';
 import '../models/local_time.dart';
 import '../models/nudge.dart';
+import '../models/project.dart';
 import '../models/task_item.dart';
+import '../projects.dart';
 import '../time_zones.dart';
 
 /// Minutes before or after a preferred window that still count as "near"
@@ -78,6 +80,9 @@ final class SuggestContext {
   /// 1 (Monday) … 7 (Sunday).
   int get weekday => _local.weekday;
 
+  /// Active projects that have today as one of their days.
+  late final List<Project> projectsToday = projectsOn(config, weekday);
+
   final _weekMinutes = <String, int>{};
 
   /// Focus-session minutes in [categoryId] since [weekStart].
@@ -130,6 +135,7 @@ List<Activity> taskCandidates(Iterable<TaskItem> tasks, AppConfig config) {
   final categoriser = Categoriser(
     rules: config.rules,
     categories: config.categories,
+    projects: config.projects,
   );
   return [
     for (final t in tasks)
@@ -145,6 +151,7 @@ List<Activity> taskCandidates(Iterable<TaskItem> tasks, AppConfig config) {
             due: t.due,
             refId: t.uid,
             minChunkMin: c.minChunkMin,
+            projectId: c.projectId,
           ),
   ];
 }
@@ -237,6 +244,12 @@ enum Rejection {
 
   /// Its category no longer exists.
   unknownCategory,
+
+  /// Its project is on hold.
+  onHold,
+
+  /// Today belongs to other projects and it is not due soon.
+  notProjectDay,
 }
 
 /// A candidate left out, and why.
@@ -251,10 +264,22 @@ final class Rejected {
 
 /// A candidate that passed the filters, with the time it would get.
 final class Candidate {
-  const Candidate(this.activity, this.category, this.plannedMin);
+  const Candidate(
+    this.activity,
+    this.category,
+    this.plannedMin, {
+    this.project,
+    this.gate = ProjectGate.open,
+  });
 
   final Activity activity;
   final Category category;
+
+  /// The activity's project, if any.
+  final Project? project;
+
+  /// Why its project lets it through today.
+  final ProjectGate gate;
 
   /// Minutes it would run: its duration, or the free time when split.
   final int plannedMin;
@@ -274,8 +299,8 @@ final class FilterResult {
   final List<Rejected> rejected;
 }
 
-/// Applies the hard filters, in order: known category, energy, daily cap,
-/// duration. The first copy of an id wins; later duplicates are dropped.
+/// Applies the hard filters, in order: known category, project day (see
+/// [projectGate]), energy, daily cap, duration. The first copy of an id wins; later duplicates are dropped.
 ///
 /// An activity longer than the free time is kept as a chunk of the free
 /// time when its `minChunkMin` fits; otherwise it is rejected.
@@ -291,6 +316,24 @@ FilterResult filterCandidates(
     final category = ctx.config.categoryById(a.categoryId);
     if (category == null) {
       rejected.add(Rejected(a, Rejection.unknownCategory));
+      continue;
+    }
+    final project = ctx.config.projectById(a.projectId);
+    final gate = projectGate(
+      project: project,
+      today: ctx.projectsToday,
+      due: a.due,
+      now: ctx.now,
+    );
+    if (gate == ProjectGate.onHold || gate == ProjectGate.notToday) {
+      rejected.add(
+        Rejected(
+          a,
+          gate == ProjectGate.onHold
+              ? Rejection.onHold
+              : Rejection.notProjectDay,
+        ),
+      );
       continue;
     }
     if (ctx.energy case final e? when a.energy.index > e.index) {
@@ -310,7 +353,7 @@ FilterResult filterCandidates(
       rejected.add(Rejected(a, Rejection.tooLong));
       continue;
     }
-    kept.add(Candidate(a, category, planned));
+    kept.add(Candidate(a, category, planned, project: project, gate: gate));
   }
   return FilterResult(kept, rejected);
 }
@@ -462,7 +505,17 @@ ScoreBreakdown scoreCandidate(Candidate c, SuggestContext ctx) {
 // ---- Why chips ----
 
 /// What a [Reason] chip is about.
-enum ReasonKind { nudge, due, neglect, fit, chunk, timeOfDay, energy, skipped }
+enum ReasonKind {
+  nudge,
+  project,
+  due,
+  neglect,
+  fit,
+  chunk,
+  timeOfDay,
+  energy,
+  skipped,
+}
 
 /// One "why" chip: `due in 2 days`, `Reading: 1 h/8 h this week`.
 final class Reason {
@@ -487,8 +540,9 @@ final class Reason {
 /// A fit at least this good gets a "fits your gap" chip.
 const double fitChipThreshold = 0.5;
 
-/// The chips explaining [score]: the nudge first, then the positive terms by
-/// weighted contribution (largest first), then the skip penalty.
+/// The chips explaining [score]: the nudge or project first, then the
+/// positive terms by weighted contribution (largest first), then the skip
+/// penalty.
 List<Reason> explain(Candidate c, ScoreBreakdown score, SuggestContext ctx) {
   final a = c.activity;
   final cat = c.category;
@@ -551,6 +605,7 @@ List<Reason> explain(Candidate c, ScoreBreakdown score, SuggestContext ctx) {
 
   return [
     if (a.source == ActivitySource.nudge) _nudgeReason(a, ctx),
+    if (c.project case final p?) _projectReason(p, c.gate),
     for (final (_, (_, r)) in indexed) r,
     if (score.skips > 0)
       Reason(ReasonKind.skipped, 'skipped ${score.skips}× in the last 24 h'),
@@ -569,6 +624,13 @@ Reason _nudgeReason(Activity a, SuggestContext ctx) {
         : 'not done yet today',
   );
 }
+
+Reason _projectReason(Project p, ProjectGate gate) =>
+    Reason(ReasonKind.project, switch (gate) {
+      ProjectGate.projectDay => '${p.name} day',
+      ProjectGate.urgent => '${p.name}, due soon',
+      _ => p.name,
+    });
 
 String _dueText(DateTime due, SuggestContext ctx) {
   if (!due.isAfter(ctx.now)) return 'overdue';

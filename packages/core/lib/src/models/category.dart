@@ -2,12 +2,49 @@ import '../json.dart';
 import 'energy.dart';
 import 'local_time.dart';
 
+/// Icons a category can show, by name. The app draws each one; a name it
+/// does not know (e.g. from a newer version) shows the default icon.
+const List<String> categoryIconNames = [
+  'book',
+  'science',
+  'edit',
+  'newspaper',
+  'school',
+  'assignment',
+  'code',
+  'computer',
+  'lightbulb',
+  'brush',
+  'music',
+  'mic',
+  'camera',
+  'language',
+  'calculate',
+  'build',
+  'sport',
+  'run',
+  'health',
+  'spa',
+  'home',
+  'family',
+  'groups',
+  'mail',
+  'call',
+  'payments',
+  'shopping',
+  'restaurant',
+  'travel',
+  'garden',
+  'pets',
+  'star',
+];
+
 /// A user-defined bucket of time (Reading, Research, …).
 final class Category {
   const Category({
     required this.id,
     required this.name,
-    required this.color,
+    this.icon,
     required this.weeklyTargetMin,
     required this.defaultEnergy,
     required this.defaultDurationMin,
@@ -17,7 +54,8 @@ final class Category {
   factory Category.fromJson(Json json) => Category(
     id: json.req<String>('id'),
     name: json.req<String>('name'),
-    color: json.req<String>('color'),
+    // A `color` written by older versions is ignored.
+    icon: json.opt<String>('icon'),
     weeklyTargetMin: json.req<int>('weeklyTargetMin'),
     defaultEnergy: json.reqEnum('defaultEnergy', Energy.values),
     defaultDurationMin: json.req<int>('defaultDurationMin'),
@@ -30,8 +68,8 @@ final class Category {
   final String id;
   final String name;
 
-  /// `#RRGGBB`.
-  final String color;
+  /// One of [categoryIconNames]; null: the default icon.
+  final String? icon;
   final int weeklyTargetMin;
   final Energy defaultEnergy;
   final int defaultDurationMin;
@@ -41,7 +79,8 @@ final class Category {
 
   Category copyWith({
     String? name,
-    String? color,
+    String? icon,
+    bool clearIcon = false,
     int? weeklyTargetMin,
     Energy? defaultEnergy,
     int? defaultDurationMin,
@@ -50,7 +89,7 @@ final class Category {
   }) => Category(
     id: id,
     name: name ?? this.name,
-    color: color ?? this.color,
+    icon: clearIcon ? null : icon ?? this.icon,
     weeklyTargetMin: weeklyTargetMin ?? this.weeklyTargetMin,
     defaultEnergy: defaultEnergy ?? this.defaultEnergy,
     defaultDurationMin: defaultDurationMin ?? this.defaultDurationMin,
@@ -62,7 +101,7 @@ final class Category {
   Json toJson() => {
     'id': id,
     'name': name,
-    'color': color,
+    if (icon != null) 'icon': icon,
     'weeklyTargetMin': weeklyTargetMin,
     'defaultEnergy': defaultEnergy.name,
     'defaultDurationMin': defaultDurationMin,
@@ -74,7 +113,7 @@ final class Category {
       other is Category &&
       other.id == id &&
       other.name == name &&
-      other.color == color &&
+      other.icon == icon &&
       other.weeklyTargetMin == weeklyTargetMin &&
       other.defaultEnergy == defaultEnergy &&
       other.defaultDurationMin == defaultDurationMin &&
@@ -84,7 +123,7 @@ final class Category {
   int get hashCode => Object.hash(
     id,
     name,
-    color,
+    icon,
     weeklyTargetMin,
     defaultEnergy,
     defaultDurationMin,

@@ -6,7 +6,9 @@ import 'free_blocks.dart';
 import 'models/cal_event.dart';
 import 'models/category.dart';
 import 'models/free_block.dart';
+import 'models/project.dart';
 import 'models/task_item.dart';
+import 'projects.dart';
 import 'time_zones.dart';
 
 /// Days of events loaded from today on, for the Unclassified inbox.
@@ -107,6 +109,15 @@ final class DueTask {
   final bool overdue;
 }
 
+/// A project of the day, with its deadline countdown.
+final class ProjectToday {
+  const ProjectToday(this.project, this.daysToDeadline);
+  final Project project;
+
+  /// Calendar days to the deadline (negative once passed); null without one.
+  final int? daysToDeadline;
+}
+
 /// Everything the Today screen shows.
 final class TodayView {
   TodayView({
@@ -116,7 +127,10 @@ final class TodayView {
     required List<DueTask> dueTasks,
     required this.nowIndex,
     this.freeKnown = true,
-  }) : allDay = List.unmodifiable(allDay),
+    List<ProjectToday> projects = const [],
+    this.openProjectDay = false,
+  }) : projects = List.unmodifiable(projects),
+       allDay = List.unmodifiable(allDay),
        timeline = List.unmodifiable(timeline),
        dueTasks = List.unmodifiable(dueTasks);
 
@@ -139,6 +153,13 @@ final class TodayView {
   /// False when the events could not be loaded: free time is then unknown
   /// and [timeline] has no free blocks.
   final bool freeKnown;
+
+  /// Active projects that have today as one of their days.
+  final List<ProjectToday> projects;
+
+  /// True when no project has today but some are active: all of them are
+  /// open today.
+  final bool openProjectDay;
 
   /// [dueTasks], keeping only the [maxOverdueShown] most recent overdue
   /// ones unless [showAllOverdue]: a long backlog would bury today's tasks.
@@ -178,6 +199,7 @@ TodayView buildToday({
   final categoriser = Categoriser(
     rules: config.rules,
     categories: config.categories,
+    projects: config.projects,
   );
 
   EventEntry entry(CalEvent e, DateTime at) {
@@ -242,6 +264,7 @@ TodayView buildToday({
   }
   due.sort(_byDueThenPriority);
 
+  final todays = projectsOn(config, tz.TZDateTime.from(now, zone).weekday);
   return TodayView(
     window: window,
     allDay: allDay,
@@ -249,6 +272,14 @@ TodayView buildToday({
     dueTasks: due,
     nowIndex: nowIndex < 0 ? sorted.length : nowIndex,
     freeKnown: eventsLoaded,
+    projects: [
+      for (final p in todays)
+        ProjectToday(
+          p,
+          p.deadline == null ? null : daysUntil(p.deadline!, now, zone),
+        ),
+    ],
+    openProjectDay: todays.isEmpty && config.projects.any((p) => !p.onHold),
   );
 }
 

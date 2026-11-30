@@ -47,13 +47,15 @@ class RulesScreen extends StatelessWidget {
                 final problems = ruleProblems(r, config);
                 final details = [
                   '→ ${category?.name ?? 'missing category'}',
+                  if (r.projectId != null)
+                    config.projectById(r.projectId)?.name ?? 'missing project',
                   'priority ${r.priority}',
                   if (r.durationMin != null) formatMinutes(r.durationMin!),
                   if (r.energy != null) '${energyLabel(r.energy!)} energy',
                 ];
                 return ListTile(
                   leading: problems.isEmpty
-                      ? CategoryDot(category, size: 16)
+                      ? CategoryIcon(category, size: 16)
                       : Icon(Icons.warning_amber, color: scheme.error),
                   title: Text(describeMatch(r)),
                   subtitle: Text(

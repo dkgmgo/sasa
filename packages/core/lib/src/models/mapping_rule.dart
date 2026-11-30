@@ -16,7 +16,8 @@ enum MatchField {
   titleRegex,
 }
 
-/// Maps calendar events or tasks to a category, inside the app only.
+/// Maps calendar events or tasks to a category (and optionally a project),
+/// inside the app only.
 ///
 /// Rules are tried from the highest [priority] down; among equal priorities
 /// the earlier rule in the list wins. The first match decides.
@@ -29,6 +30,7 @@ final class MappingRule {
     this.durationMin,
     this.energy,
     this.minChunkMin,
+    this.projectId,
   });
 
   factory MappingRule.fromJson(Json json) => MappingRule(
@@ -39,6 +41,7 @@ final class MappingRule {
     durationMin: json.opt<int>('durationMin'),
     energy: json.optEnum('energy', Energy.values),
     minChunkMin: json.opt<int>('minChunkMin'),
+    projectId: json.opt<String>('projectId'),
   );
 
   final MatchField field;
@@ -56,6 +59,9 @@ final class MappingRule {
   /// a free block whole; null: never split.
   final int? minChunkMin;
 
+  /// Project the matched tasks belong to; null: none.
+  final String? projectId;
+
   Json toJson() => {
     'field': field.name,
     'pattern': pattern,
@@ -64,6 +70,7 @@ final class MappingRule {
     if (durationMin != null) 'durationMin': durationMin,
     if (energy != null) 'energy': energy!.name,
     if (minChunkMin != null) 'minChunkMin': minChunkMin,
+    if (projectId != null) 'projectId': projectId,
   };
 
   @override
@@ -75,7 +82,8 @@ final class MappingRule {
       other.priority == priority &&
       other.durationMin == durationMin &&
       other.energy == energy &&
-      other.minChunkMin == minChunkMin;
+      other.minChunkMin == minChunkMin &&
+      other.projectId == projectId;
 
   @override
   int get hashCode => Object.hash(
@@ -86,6 +94,7 @@ final class MappingRule {
     durationMin,
     energy,
     minChunkMin,
+    projectId,
   );
 
   @override

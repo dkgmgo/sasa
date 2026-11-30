@@ -122,7 +122,7 @@ void main() {
     final c = Category(
       id: 'research',
       name: 'Research',
-      color: '#3366CC',
+      icon: 'science',
       weeklyTargetMin: 900,
       defaultEnergy: Energy.high,
       defaultDurationMin: 90,
@@ -137,6 +137,20 @@ void main() {
       final noWindow = c.copyWith(clearPreferredWindow: true);
       expect(noWindow.preferredWindow, isNull);
       expect(roundTrip(noWindow.toJson(), Category.fromJson), noWindow);
+    });
+
+    test('the icon is optional and can be cleared', () {
+      final none = c.copyWith(clearIcon: true);
+      expect(none.icon, isNull);
+      expect(none.toJson().containsKey('icon'), isFalse);
+      expect(roundTrip(none.toJson(), Category.fromJson), none);
+      expect(c.copyWith(icon: 'book').icon, 'book');
+    });
+
+    test('a colour from an older config.json is ignored', () {
+      final json = c.toJson()..['color'] = '#3366CC';
+      expect(Category.fromJson(json), c);
+      expect(c.toJson().containsKey('color'), isFalse);
     });
 
     test('rejects unknown energy', () {

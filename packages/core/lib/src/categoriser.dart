@@ -2,6 +2,7 @@ import 'models/cal_event.dart';
 import 'models/category.dart';
 import 'models/energy.dart';
 import 'models/mapping_rule.dart';
+import 'models/project.dart';
 import 'models/task_item.dart';
 
 /// Result of a rule match, with defaults filled in from the category.
@@ -12,6 +13,7 @@ final class Classification {
     required this.energy,
     required this.rule,
     this.minChunkMin,
+    this.projectId,
   });
 
   final String categoryId;
@@ -27,6 +29,9 @@ final class Classification {
 
   /// The rule's smallest chunk: the item may be split down to it.
   final int? minChunkMin;
+
+  /// The rule's project, when it still exists.
+  final String? projectId;
 }
 
 /// An item together with its classification.
@@ -50,15 +55,19 @@ final class CategorisedBatch<T> {
 ///
 /// Rules are tried from the highest priority down, ties in list order; the
 /// first match wins. Rules whose category no longer exists, and title rules
-/// whose regular expression is invalid, never match.
+/// whose regular expression is invalid, never match. A rule whose project no
+/// longer exists still matches, without a project.
 final class Categoriser {
   Categoriser({
     required List<MappingRule> rules,
     required List<Category> categories,
+    List<Project> projects = const [],
   }) : _categories = {for (final c in categories) c.id: c},
+       _projects = {for (final p in projects) p.id},
        _rules = _compile(rules);
 
   final Map<String, Category> _categories;
+  final Set<String> _projects;
   final List<_CompiledRule> _rules;
 
   static List<_CompiledRule> _compile(List<MappingRule> rules) => [
@@ -125,6 +134,9 @@ final class Categoriser {
         energy: r.rule.energy ?? category.defaultEnergy,
         rule: r.rule,
         minChunkMin: r.rule.minChunkMin,
+        projectId: _projects.contains(r.rule.projectId)
+            ? r.rule.projectId
+            : null,
       );
     }
     return null;

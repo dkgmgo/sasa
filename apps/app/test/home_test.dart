@@ -73,13 +73,16 @@ void main() {
     List<TaskItem> moreTasks = const [],
     ThemeMode themeMode = ThemeMode.system,
     DateTime? at,
+    List<Project> projects = const [],
+    List<MappingRule> rules = const [phdRule],
   }) async {
     setSize(tester, size);
     access = MemoryFolderAccess();
     final folder = SasaFolder(access.folder(syncA.ref));
     clock = FakeClock(at ?? p(9, 10, 30));
     await folder.saveConfig(
-      AppConfig.defaults(clock: clock).copyWith(rules: [phdRule]),
+      AppConfig.defaults(clock: clock)
+          .copyWith(rules: rules, projects: projects),
     );
     final source = FakeSource(
       events: [
@@ -155,6 +158,13 @@ void main() {
 
       expect(find.text('Lab meeting'), findsOneWidget);
       expect(tagOf(tester, 'Lab meeting'), 'Research');
+      expect(
+        find.descendant(
+          of: find.byType(CategoryTag),
+          matching: find.byIcon(Icons.science_outlined),
+        ),
+        findsOneWidget,
+      );
       expect(tagOf(tester, 'Lecture'), 'Unclassified');
       expect(find.text('PhD'), findsOneWidget);
       expect(find.text('Cours'), findsOneWidget);
@@ -544,6 +554,7 @@ void main() {
       );
       final reading = (await saved()).categoryById('reading')!;
       expect(reading.name, 'Papers');
+      expect(reading.icon, 'book', reason: 'kept when not changed');
       expect(reading.weeklyTargetMin, 630);
       expect(reading.defaultEnergy, Energy.high);
     });
@@ -564,6 +575,7 @@ void main() {
       expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Sport');
+      await tester.tap(find.byTooltip('Icon sport'));
       await tester.tap(find.text('Preferred time of day'));
       await tester.pump();
       expect(find.text('From 09:00'), findsOneWidget);
@@ -572,6 +584,7 @@ void main() {
 
       final sport = (await saved()).categories.last;
       expect(sport.id, 'sport');
+      expect(sport.icon, 'sport');
       expect(sport.preferredWindow.toString(), '09:00–12:00');
       expect(find.text('Sport'), findsOneWidget);
     });
@@ -667,6 +680,158 @@ void main() {
     });
   });
 
+  group('Projects', () {
+    final thesis = Project(
+      id: 'thesis',
+      name: 'Thesis',
+      color: '#0B7474',
+      weekdays: const {DateTime.monday},
+      deadline: DateTime.utc(2026, 11, 20),
+    );
+
+    testWidgets('add a project with its days; on hold disables them', (
+      tester,
+    ) async {
+      await start(tester);
+      await tab(tester, 'Projects');
+      expect(find.text('No projects yet'), findsOneWidget);
+      await tester.tap(find.text('Project'));
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Sasa');
+      await tester.tap(find.text('Tue'));
+      await tester.tap(find.text('Thu'));
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tue, Thu'), findsOneWidget);
+      final sasa = (await saved()).projects.single;
+      expect(sasa.id, 'sasa');
+      expect(sasa.weekdays, {DateTime.tuesday, DateTime.thursday});
+      expect(sasa.onHold, isFalse);
+
+      await tester.tap(find.text('Sasa'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('On hold'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, 'Mon'))
+            .onSelected,
+        isNull,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('On hold'), findsOneWidget);
+      expect((await saved()).projects.single.onHold, isTrue);
+    });
+
+    testWidgets('a rule links its tasks to a project', (tester) async {
+      await start(tester, projects: [thesis]);
+      await tab(tester, 'Rules');
+      await tester.tap(find.text('Calendar is “PhD”'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('None'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thesis').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect((await saved()).rules.single.projectId, 'thesis');
+      expect(find.textContaining('Thesis · priority 0'), findsOneWidget);
+    });
+
+    testWidgets('deleting a project keeps its rules, unlinked', (tester) async {
+      await start(
+        tester,
+        projects: [thesis],
+        rules: [
+          const MappingRule(
+            field: MatchField.list,
+            pattern: 'Thesis',
+            categoryId: 'research',
+            projectId: 'thesis',
+          ),
+        ],
+      );
+      await tab(tester, 'Projects');
+      await tester.tap(find.text('Thesis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete project'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Its 1 rule will stay'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      final config = await saved();
+      expect(config.projects, isEmpty);
+      expect(config.rules.single.projectId, isNull);
+    });
+
+    testWidgets("Today shows the day's project and its deadline", (
+      tester,
+    ) async {
+      await start(tester, projects: [thesis]);
+      expect(find.text('Today: Thesis'), findsOneWidget);
+      expect(find.text('deadline in 11 days'), findsOneWidget);
+    });
+
+    testWidgets('Today says when the day is open to every project', (
+      tester,
+    ) async {
+      await start(
+        tester,
+        projects: [
+          thesis.copyWith(weekdays: {DateTime.friday}),
+        ],
+      );
+      expect(find.text('No project day'), findsOneWidget);
+      expect(find.textContaining('Today:'), findsNothing);
+    });
+
+    testWidgets('Today shows nothing without active projects', (tester) async {
+      await start(tester);
+      expect(find.text('No project day'), findsNothing);
+    });
+
+    testWidgets("I'm free shows the project of the suggestion", (tester) async {
+      await start(
+        tester,
+        projects: [
+          thesis,
+          Project(
+            id: 'paper',
+            name: 'Paper',
+            color: '#FF7A5C',
+            weekdays: const {DateTime.friday},
+          ),
+        ],
+        rules: [
+          phdRule,
+          const MappingRule(
+            field: MatchField.list,
+            pattern: 'Thesis',
+            categoryId: 'research',
+            projectId: 'thesis',
+          ),
+          const MappingRule(
+            field: MatchField.list,
+            pattern: 'Paperwork',
+            categoryId: 'admin',
+            projectId: 'paper',
+          ),
+        ],
+      );
+      await tester.tap(find.text("I'm free"));
+      await settle(tester);
+      expect(find.text('Thesis day'), findsOneWidget);
+    });
+  });
+
   group('load errors', () {
     Future<void> startWithoutAccount(WidgetTester tester) async {
       setSize(tester, const Size(420, 2000));
@@ -721,7 +886,7 @@ void main() {
 
     testWidgets('every screen fits a narrow phone', (tester) async {
       await start(tester, size: const Size(360, 1400));
-      for (final t in ['Inbox', 'Categories', 'Rules', 'Today']) {
+      for (final t in ['Inbox', 'Projects', 'Categories', 'Rules', 'Today']) {
         await tab(tester, t);
       }
       await tab(tester, 'Categories');

@@ -22,7 +22,7 @@ class CategoriesScreen extends StatelessWidget {
         children: [
           for (final c in config.categories)
             ListTile(
-              leading: CategoryDot(c, size: 20),
+              leading: CategoryIcon(c, size: 20),
               title: Text(c.name),
               subtitle: Text(describeCategory(c)),
               trailing: const Icon(Icons.chevron_right),

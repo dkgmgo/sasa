@@ -3,6 +3,7 @@ import '../clock.dart';
 import '../models/category.dart';
 import '../models/inbox_ignore.dart';
 import '../models/mapping_rule.dart';
+import '../models/project.dart';
 import 'app_config.dart';
 
 /// A change to the configuration, as a pure function.
@@ -83,6 +84,43 @@ abstract final class ConfigEdits {
     );
   };
 
+  /// Replaces the project with the same id, or appends [project].
+  static ConfigEdit putProject(Project project) => (c) {
+    final i = c.projects.indexWhere((x) => x.id == project.id);
+    return c.copyWith(
+      projects: i < 0
+          ? [...c.projects, project]
+          : ([...c.projects]..[i] = project),
+    );
+  };
+
+  /// Removes the project [id]. Its rules stay, without a project.
+  static ConfigEdit removeProject(String id) => (c) {
+    if (c.projectById(id) == null) {
+      throw ConfigEditConflict('Project $id no longer exists');
+    }
+    return c.copyWith(
+      projects: [
+        for (final p in c.projects)
+          if (p.id != id) p,
+      ],
+      rules: [
+        for (final r in c.rules)
+          r.projectId == id
+              ? MappingRule(
+                  field: r.field,
+                  pattern: r.pattern,
+                  categoryId: r.categoryId,
+                  priority: r.priority,
+                  durationMin: r.durationMin,
+                  energy: r.energy,
+                  minChunkMin: r.minChunkMin,
+                )
+              : r,
+      ],
+    );
+  };
+
   /// Hides a calendar or list from the inbox; does nothing when hidden.
   static ConfigEdit ignoreInInbox(InboxIgnore ignore) =>
       (c) => c.inboxIgnored.contains(ignore)
@@ -120,7 +158,15 @@ const _folded = {
 
 /// A stable id for a new category called [name]: a lower-case ASCII slug,
 /// suffixed `-2`, `-3`… when taken.
-String newCategoryId(AppConfig config, String name) {
+String newCategoryId(AppConfig config, String name) => _newId(name, {
+  for (final c in config.categories) c.id,
+}, fallback: 'category');
+
+/// A stable id for a new project called [name], like [newCategoryId].
+String newProjectId(AppConfig config, String name) =>
+    _newId(name, {for (final p in config.projects) p.id}, fallback: 'project');
+
+String _newId(String name, Set<String> taken, {required String fallback}) {
   final buf = StringBuffer();
   for (final ch in name.toLowerCase().split('')) {
     buf.write(_folded[ch] ?? ch);
@@ -129,8 +175,7 @@ String newCategoryId(AppConfig config, String name) {
       .toString()
       .replaceAll(RegExp('[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
-  final stem = slug.isEmpty ? 'category' : slug;
-  final taken = {for (final c in config.categories) c.id};
+  final stem = slug.isEmpty ? fallback : slug;
   if (!taken.contains(stem)) return stem;
   for (var n = 2; ; n++) {
     if (!taken.contains('$stem-$n')) return '$stem-$n';
@@ -141,7 +186,6 @@ String newCategoryId(AppConfig config, String name) {
 enum CategoryProblem {
   emptyName('Give it a name.'),
   duplicateName('Another category has this name.'),
-  badColor('Pick a colour.'),
   negativeTarget('The weekly target cannot be negative.'),
   badDuration('The default duration must be 1 min to 24 h.');
 
@@ -160,10 +204,34 @@ Set<CategoryProblem> categoryProblems(Category category, AppConfig config) {
           (c) => c.id != category.id && c.name.trim().toLowerCase() == name,
         ))
       CategoryProblem.duplicateName,
-    if (parseHexColor(category.color) == null) CategoryProblem.badColor,
     if (category.weeklyTargetMin < 0) CategoryProblem.negativeTarget,
     if (category.defaultDurationMin < 1 || category.defaultDurationMin > 1440)
       CategoryProblem.badDuration,
+  };
+}
+
+/// Why a project cannot be saved.
+enum ProjectProblem {
+  emptyName('Give it a name.'),
+  duplicateName('Another project has this name.'),
+  badColor('Pick a colour.');
+
+  const ProjectProblem(this.message);
+  final String message;
+}
+
+/// Problems with [project] as it would be saved into [config] (where a
+/// project with the same id is the one being edited).
+Set<ProjectProblem> projectProblems(Project project, AppConfig config) {
+  final name = project.name.trim().toLowerCase();
+  return {
+    if (name.isEmpty) ProjectProblem.emptyName,
+    if (name.isNotEmpty &&
+        config.projects.any(
+          (p) => p.id != project.id && p.name.trim().toLowerCase() == name,
+        ))
+      ProjectProblem.duplicateName,
+    if (parseHexColor(project.color) == null) ProjectProblem.badColor,
   };
 }
 
@@ -172,6 +240,7 @@ enum RuleProblem {
   emptyPattern('Enter what to match.'),
   badRegex('This is not a valid regular expression.'),
   unknownCategory('Choose a category.'),
+  unknownProject('This project no longer exists.'),
   badDuration('The duration must be 1 min to 24 h.');
 
   const RuleProblem(this.message);
@@ -190,6 +259,8 @@ Set<RuleProblem> ruleProblems(MappingRule rule, AppConfig config) {
       RuleProblem.badRegex,
     if (config.categoryById(rule.categoryId) == null)
       RuleProblem.unknownCategory,
+    if (rule.projectId != null && config.projectById(rule.projectId) == null)
+      RuleProblem.unknownProject,
     if (d != null && (d < 1 || d > 1440)) RuleProblem.badDuration,
   };
 }
@@ -211,8 +282,8 @@ int? parseHexColor(String color) {
 
 final _hex = RegExp(r'^#[0-9a-fA-F]{6}$');
 
-/// Colours offered for categories: coastal tones, the defaults first.
-const List<String> categoryPalette = [
+/// Colours offered for projects: coastal tones.
+const List<String> projectPalette = [
   '#FF7A5C', // Coral
   '#F3E3C3', // Sand
   '#0B7474', // Ocean

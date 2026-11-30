@@ -7,6 +7,7 @@ import '../models/category.dart';
 import '../models/inbox_ignore.dart';
 import '../models/mapping_rule.dart';
 import '../models/nudge.dart';
+import '../models/project.dart';
 import '../time_zones.dart';
 import 'defaults.dart';
 import 'suggester_weights.dart';
@@ -36,12 +37,14 @@ final class AppConfig {
     required List<Nudge> nudges,
     required this.weights,
     List<InboxIgnore> inboxIgnored = const [],
+    List<Project> projects = const [],
     List<ActivityTemplate>? templates,
     BriefSettings? brief,
   }) : templates = List.unmodifiable(templates ?? defaultTemplates()),
        brief = brief ?? BriefSettings.defaults(),
        updatedAt = utcInstant(updatedAt),
        inboxIgnored = List.unmodifiable(inboxIgnored),
+       projects = List.unmodifiable(projects),
        categories = List.unmodifiable(categories),
        rules = List.unmodifiable(rules),
        nudges = List.unmodifiable(nudges) {
@@ -53,6 +56,12 @@ final class AppConfig {
     for (final t in this.templates) {
       if (!templateIds.add(t.id)) {
         throw ArgumentError('Duplicate template id ${t.id}');
+      }
+    }
+    final projectIds = <String>{};
+    for (final p in projects) {
+      if (!projectIds.add(p.id)) {
+        throw ArgumentError('Duplicate project id ${p.id}');
       }
     }
   }
@@ -105,6 +114,17 @@ final class AppConfig {
         throw FormatException('Duplicate template id ${t.id}');
       }
     }
+    // Optional: absent in files written before projects existed.
+    final projects = switch (data.opt<List<Object?>>('projects')) {
+      null => const <Project>[],
+      final list => [for (final e in list) Project.fromJson(asJson(e))],
+    };
+    final projectIds = <String>{};
+    for (final p in projects) {
+      if (!projectIds.add(p.id)) {
+        throw FormatException('Duplicate project id ${p.id}');
+      }
+    }
     return AppConfig(
       updatedAt: data.reqInstant('updatedAt'),
       timeZone: data.req<String>('timeZone'),
@@ -119,6 +139,7 @@ final class AppConfig {
         final list => [for (final e in list) InboxIgnore.fromJson(asJson(e))],
       },
       templates: templates,
+      projects: projects,
       // Optional: absent in files written before it existed.
       brief: switch (data.optObject('brief')) {
         null => null,
@@ -153,9 +174,19 @@ final class AppConfig {
   /// When the morning brief is sent.
   final BriefSettings brief;
 
+  /// Projects, with the days given to each.
+  final List<Project> projects;
+
   Category? categoryById(String id) {
     for (final c in categories) {
       if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Project? projectById(String? id) {
+    for (final p in projects) {
+      if (p.id == id) return p;
     }
     return null;
   }
@@ -171,6 +202,7 @@ final class AppConfig {
     List<InboxIgnore>? inboxIgnored,
     List<ActivityTemplate>? templates,
     BriefSettings? brief,
+    List<Project>? projects,
   }) => AppConfig(
     updatedAt: updatedAt ?? this.updatedAt,
     timeZone: timeZone ?? this.timeZone,
@@ -182,6 +214,7 @@ final class AppConfig {
     inboxIgnored: inboxIgnored ?? this.inboxIgnored,
     templates: templates ?? this.templates,
     brief: brief ?? this.brief,
+    projects: projects ?? this.projects,
   );
 
   Json toJson() => {
@@ -196,6 +229,7 @@ final class AppConfig {
     'inboxIgnored': [for (final i in inboxIgnored) i.toJson()],
     'templates': [for (final t in templates) t.toJson()],
     'brief': brief.toJson(),
+    'projects': [for (final p in projects) p.toJson()],
   };
 
   @override
@@ -210,7 +244,8 @@ final class AppConfig {
       other.weights == weights &&
       listEquals(other.inboxIgnored, inboxIgnored) &&
       listEquals(other.templates, templates) &&
-      other.brief == brief;
+      other.brief == brief &&
+      listEquals(other.projects, projects);
 
   @override
   int get hashCode => Object.hash(
@@ -224,5 +259,6 @@ final class AppConfig {
     Object.hashAll(inboxIgnored),
     Object.hashAll(templates),
     brief,
+    Object.hashAll(projects),
   );
 }

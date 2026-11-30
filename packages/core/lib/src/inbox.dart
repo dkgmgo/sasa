@@ -195,7 +195,6 @@ RulePreview previewRule(
       Category(
         id: rule.categoryId,
         name: '',
-        color: '#000000',
         weeklyTargetMin: 0,
         defaultEnergy: Energy.low,
         defaultDurationMin: 1,

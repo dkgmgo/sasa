@@ -4,6 +4,7 @@ import 'brief/brief_settings.dart';
 import 'models/category.dart';
 import 'models/energy.dart';
 import 'models/mapping_rule.dart';
+import 'models/project.dart';
 
 /// User-facing text shared by the app and the command-line tool. English
 /// only for now.
@@ -116,6 +117,21 @@ String describeCategory(Category c) => [
   '${formatMinutes(c.defaultDurationMin)} blocks',
   '${energyLabel(c.defaultEnergy).toLowerCase()} energy',
   if (c.preferredWindow case final w?) 'best $w',
+].join(' · ');
+
+/// `Mon` … `Sun` for 1 (Monday) … 7 (Sunday).
+String weekdayShort(int weekday) => _weekdays[weekday - 1].substring(0, 3);
+
+/// One-line summary of a project: `Mon, Wed · deadline Tue 15 Dec`,
+/// `On hold`, `No day of its own`.
+String describeProject(Project p) => [
+  if (p.onHold)
+    'On hold'
+  else if (p.weekdays.isEmpty)
+    'No day of its own'
+  else
+    (p.weekdays.toList()..sort()).map(weekdayShort).join(', '),
+  if (p.deadline case final d?) 'deadline ${formatShortDate(d)}',
 ].join(' · ');
 
 /// When the morning brief comes: `07:30 on weekdays`, `07:30 every day`,

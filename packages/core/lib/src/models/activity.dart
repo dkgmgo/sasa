@@ -17,6 +17,7 @@ final class Activity {
     DateTime? due,
     this.refId,
     this.minChunkMin,
+    this.projectId,
   }) : due = due == null ? null : utcInstant(due);
 
   factory Activity.fromJson(Json json) => Activity(
@@ -29,6 +30,7 @@ final class Activity {
     due: json.optInstant('due'),
     refId: json.opt<String>('refId'),
     minChunkMin: json.opt<int>('minChunkMin'),
+    projectId: json.opt<String>('projectId'),
   );
 
   final String id;
@@ -46,6 +48,9 @@ final class Activity {
   /// block; null: it is only suggested whole.
   final int? minChunkMin;
 
+  /// Project of the underlying task; null: none.
+  final String? projectId;
+
   Json toJson() => {
     'id': id,
     'title': title,
@@ -56,6 +61,7 @@ final class Activity {
     if (due != null) 'due': instantToJson(due!),
     if (refId != null) 'refId': refId,
     if (minChunkMin != null) 'minChunkMin': minChunkMin,
+    if (projectId != null) 'projectId': projectId,
   };
 
   @override
@@ -69,7 +75,8 @@ final class Activity {
       other.source == source &&
       other.due == due &&
       other.refId == refId &&
-      other.minChunkMin == minChunkMin;
+      other.minChunkMin == minChunkMin &&
+      other.projectId == projectId;
 
   @override
   int get hashCode => Object.hash(
@@ -82,6 +89,7 @@ final class Activity {
     due,
     refId,
     minChunkMin,
+    projectId,
   );
 
   @override

@@ -48,6 +48,7 @@ class RuleEditor extends StatefulWidget {
 class _RuleEditorState extends State<RuleEditor> {
   late MatchField _field;
   late String _categoryId;
+  String? _projectId;
   late final TextEditingController _pattern;
   late final TextEditingController _priority;
   late final TextEditingController _duration;
@@ -62,6 +63,7 @@ class _RuleEditorState extends State<RuleEditor> {
     final r = widget.initial;
     _field = r?.field ?? MatchField.titleRegex;
     _categoryId = r?.categoryId ?? _config.categories.first.id;
+    _projectId = r?.projectId;
     _pattern = TextEditingController(text: r?.pattern ?? '');
     _priority = TextEditingController(text: '${r?.priority ?? 0}');
     _duration = TextEditingController(text: r?.durationMin?.toString() ?? '');
@@ -91,6 +93,8 @@ class _RuleEditorState extends State<RuleEditor> {
     priority: _priorityValue ?? 0,
     durationMin: _durationValue,
     energy: _energy,
+    minChunkMin: widget.initial?.minChunkMin,
+    projectId: _projectId,
   );
 
   Future<void> _apply(ConfigEdit edit) async {
@@ -203,7 +207,7 @@ class _RuleEditorState extends State<RuleEditor> {
                   value: c.id,
                   child: Row(
                     children: [
-                      CategoryDot(c),
+                      CategoryIcon(c),
                       const SizedBox(width: 12),
                       Flexible(
                         child: Text(c.name, overflow: TextOverflow.ellipsis),
@@ -213,6 +217,42 @@ class _RuleEditorState extends State<RuleEditor> {
                 ),
             ],
             onChanged: (id) => setState(() => _categoryId = id ?? _categoryId),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String?>(
+            isExpanded: true,
+            initialValue: _projectId,
+            decoration: InputDecoration(
+              labelText: 'Project',
+              helperText: 'Optional. Tasks only.',
+              errorText: problems.contains(RuleProblem.unknownProject)
+                  ? RuleProblem.unknownProject.message
+                  : null,
+            ),
+            items: [
+              const DropdownMenuItem<String?>(child: Text('None')),
+              // A project deleted meanwhile stays selectable so the error
+              // shows instead of a crash.
+              if (_projectId != null && _config.projectById(_projectId) == null)
+                DropdownMenuItem<String?>(
+                  value: _projectId,
+                  child: const Text('Deleted project'),
+                ),
+              for (final p in _config.projects)
+                DropdownMenuItem<String?>(
+                  value: p.id,
+                  child: Row(
+                    children: [
+                      ProjectDot(p),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text(p.name, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            onChanged: (id) => setState(() => _projectId = id),
           ),
           const SizedBox(height: 16),
           TextField(

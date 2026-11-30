@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sasa/src/category_icons.dart';
 import 'package:sasa/src/theme/pwani.dart';
 import 'package:sasa_core/sasa_core.dart';
 
@@ -20,8 +21,26 @@ void main() {
     expect(textOn(Pwani.deep), Pwani.white);
   });
 
-  test('every category palette colour gets readable text', () {
-    for (final hex in categoryPalette) {
+  test('every category icon name has a drawing; unknown ones fall back', () {
+    expect(categoryIconData.keys.toList(), categoryIconNames);
+    const base = Category(
+      id: 'x',
+      name: 'X',
+      weeklyTargetMin: 0,
+      defaultEnergy: Energy.low,
+      defaultDurationMin: 30,
+    );
+    expect(categoryIcon(base), defaultCategoryIcon);
+    expect(
+      categoryIcon(base.copyWith(icon: 'from-the-future')),
+      defaultCategoryIcon,
+    );
+    expect(categoryIcon(base.copyWith(icon: 'book')), Icons.menu_book_outlined);
+    expect(categoryIcon(null), unclassifiedIcon);
+  });
+
+  test('every project palette colour gets readable text', () {
+    for (final hex in projectPalette) {
       final c = Color(parseHexColor(hex)!);
       expect(contrast(textOn(c), c), greaterThanOrEqualTo(3.0), reason: hex);
     }

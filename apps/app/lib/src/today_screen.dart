@@ -61,6 +61,7 @@ class _TodayScreenState extends State<TodayScreen> {
             child: Center(child: Text('Nothing loaded yet.')),
           ),
         if (view != null) _Header(view: view),
+        if (view != null) _ProjectsCard(view: view),
         for (final (icon, text) in loadErrors(_c))
           _ErrorCard(icon: icon, text: text),
         if (unclassified > 0)
@@ -202,6 +203,52 @@ class _Header extends StatelessWidget {
                 color: on.withValues(alpha: 0.8),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Today's projects with their deadline countdown, or a note that the day
+/// is open to every project. Nothing when there are no active projects.
+class _ProjectsCard extends StatelessWidget {
+  const _ProjectsCard({required this.view});
+  final TodayView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (view.projects.isEmpty && !view.openProjectDay) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (view.projects.isEmpty)
+              const ListTile(
+                leading: Icon(Icons.work_outline),
+                title: Text('No project day'),
+                subtitle: Text('Every active project is open today.'),
+              ),
+            for (final p in view.projects)
+              ListTile(
+                leading: ProjectDot(p.project, size: 18),
+                title: Text('Today: ${p.project.name}'),
+                subtitle: p.daysToDeadline == null
+                    ? null
+                    : Text(
+                        deadlineText(p.daysToDeadline!),
+                        style: p.daysToDeadline! < 0
+                            ? TextStyle(color: theme.colorScheme.error)
+                            : null,
+                      ),
+              ),
           ],
         ),
       ),
@@ -533,7 +580,7 @@ class _AllDayChip extends StatelessWidget {
         '${entry.category?.name ?? 'Unclassified'} · '
         '${entry.event.calendarName}',
     child: Chip(
-      avatar: CategoryDot(entry.category),
+      avatar: CategoryIcon(entry.category),
       label: Text(entry.event.title),
     ),
   );
@@ -551,7 +598,7 @@ class _TaskRow extends StatelessWidget {
     final t = due.task;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: CategoryDot(due.category, size: 14),
+      leading: CategoryIcon(due.category, size: 14),
       minLeadingWidth: 14,
       title: Text(t.title),
       subtitle: Text(

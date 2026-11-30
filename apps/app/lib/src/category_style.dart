@@ -1,37 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:sasa_core/sasa_core.dart';
 
-import 'theme/pwani.dart';
+import 'category_icons.dart';
 import 'theme/shapes.dart';
 
-/// Colour of [category]; the theme's outline for unclassified items.
-Color categoryColor(Category? category, ColorScheme scheme) {
-  final argb = category == null ? null : parseHexColor(category.color);
-  return argb == null ? scheme.outline : Color(argb);
-}
-
-/// A small arch in a category's colour (outlined when unclassified).
-class CategoryDot extends StatelessWidget {
-  const CategoryDot(this.category, {super.key, this.size = 12});
+/// The icon of a category ([unclassifiedIcon] when null), muted.
+class CategoryIcon extends StatelessWidget {
+  const CategoryIcon(this.category, {super.key, this.size = 16});
 
   final Category? category;
   final double size;
 
   @override
+  Widget build(BuildContext context) => Icon(
+    categoryIcon(category),
+    size: size,
+    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    semanticLabel: category?.name ?? 'Unclassified',
+  );
+}
+
+/// A small arch in a project's colour.
+class ProjectDot extends StatelessWidget {
+  const ProjectDot(this.project, {super.key, this.size = 12});
+
+  final Project project;
+  final double size;
+
+  @override
   Widget build(BuildContext context) {
+    final argb = parseHexColor(project.color);
     final scheme = Theme.of(context).colorScheme;
     return ArchMark(
-      color: category == null
-          ? Colors.transparent
-          : categoryColor(category, scheme),
-      border: category == null ? scheme.outline : scheme.outlineVariant,
+      color: argb == null ? scheme.outline : Color(argb),
+      border: scheme.outlineVariant,
       width: size,
       height: size * 1.2,
     );
   }
 }
 
-/// A pill with the category name on its colour, like "Teaching".
+/// A pill with the category icon and name.
 class CategoryTag extends StatelessWidget {
   const CategoryTag(this.category, {super.key});
 
@@ -41,20 +50,34 @@ class CategoryTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final bg = category == null
-        ? scheme.surfaceContainerHigh
-        : categoryColor(category, scheme);
+    final fg = category == null
+        ? scheme.onSurfaceVariant
+        : scheme.onSecondaryContainer;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
-      child: Text(
-        category?.name ?? 'Unclassified',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: category == null ? scheme.onSurfaceVariant : textOn(bg),
-          fontWeight: FontWeight.w600,
-        ),
+      padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+      decoration: ShapeDecoration(
+        color: category == null
+            ? scheme.surfaceContainerHigh
+            : scheme.secondaryContainer,
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(categoryIcon(category), size: 16, color: fg),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              category?.name ?? 'Unclassified',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -79,7 +102,7 @@ Future<String?> pickCategory(
         ),
         for (final c in config.categories)
           ListTile(
-            leading: CategoryDot(c, size: 16),
+            leading: CategoryIcon(c, size: 20),
             title: Text(c.name),
             onTap: () => Navigator.of(sheet).pop(c.id),
           ),

@@ -80,7 +80,6 @@ void main() {
       final sport = Category(
         id: newCategoryId(base, 'Sport & health'),
         name: 'Sport & health',
-        color: '#00897B',
         weeklyTargetMin: 0,
         defaultEnergy: Energy.medium,
         defaultDurationMin: 30,
@@ -119,7 +118,6 @@ void main() {
           const Category(
             id: 'reading-2',
             name: 'Reading again',
-            color: '#000000',
             weeklyTargetMin: 0,
             defaultEnergy: Energy.low,
             defaultDurationMin: 30,
@@ -141,14 +139,12 @@ void main() {
       const bad = Category(
         id: 'new',
         name: '  research ',
-        color: 'blue',
         weeklyTargetMin: -1,
         defaultEnergy: Energy.low,
         defaultDurationMin: 0,
       );
       expect(categoryProblems(bad, base), {
         CategoryProblem.duplicateName,
-        CategoryProblem.badColor,
         CategoryProblem.negativeTarget,
         CategoryProblem.badDuration,
       });
@@ -158,7 +154,7 @@ void main() {
     });
 
     test('keeping its own name is not a duplicate', () {
-      expect(categoryProblems(ok.copyWith(color: '#000000'), base), isEmpty);
+      expect(categoryProblems(ok.copyWith(icon: 'star'), base), isEmpty);
     });
   });
 
@@ -207,30 +203,27 @@ void main() {
       expect(parseHexColor('#GGGGGG'), isNull);
     });
 
-    test('defaults use the coastal palette', () {
+    test('default categories have icons from the offered set', () {
       expect(
-        {for (final c in defaultCategories()) c.id: c.color},
+        {for (final c in defaultCategories()) c.id: c.icon},
         {
-          'reading': '#F3E3C3',
-          'research': '#FF7A5C',
-          'writing': '#0B7474',
-          'news': '#FFC9B8',
-          'teaching': '#BDE7EC',
-          'admin': '#0E3B43',
+          'reading': 'book',
+          'research': 'science',
+          'writing': 'edit',
+          'news': 'newspaper',
+          'teaching': 'school',
+          'admin': 'assignment',
         },
       );
-      expect(categoryPalette, hasLength(12));
-      expect(categoryPalette.toSet(), hasLength(12));
+      expect(categoryIconNames.toSet(), hasLength(categoryIconNames.length));
+      for (final c in defaultCategories()) {
+        expect(categoryIconNames, contains(c.icon));
+      }
     });
 
-    test('the palette is valid and includes the default colours', () {
-      expect(categoryPalette.every((c) => parseHexColor(c) != null), isTrue);
-      for (final c in defaultCategories()) {
-        expect(
-          categoryPalette.map((p) => p.toLowerCase()),
-          contains(c.color.toLowerCase()),
-        );
-      }
+    test('the project palette has 12 distinct valid colours', () {
+      expect(projectPalette.toSet(), hasLength(12));
+      expect(projectPalette.every((c) => parseHexColor(c) != null), isTrue);
     });
   });
 

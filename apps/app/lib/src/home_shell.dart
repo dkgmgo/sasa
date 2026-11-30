@@ -5,6 +5,8 @@ import 'category_editor.dart';
 import 'data_controller.dart';
 import 'focus/focus_controller.dart';
 import 'inbox_screen.dart';
+import 'project_editor.dart';
+import 'projects_screen.dart';
 import 'rule_editor.dart';
 import 'rules_screen.dart';
 import 'suggest/suggest_controller.dart';
@@ -12,7 +14,7 @@ import 'today_controller.dart';
 import 'today_screen.dart';
 
 /// The main screens of the app.
-enum HomeTab { today, inbox, categories, rules }
+enum HomeTab { today, inbox, projects, categories, rules }
 
 /// Navigation between [HomeTab]s (a bottom bar on phones, a rail on wide
 /// windows), with folder problems shown above every tab.
@@ -73,6 +75,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _titles = {
     HomeTab.today: 'Today',
     HomeTab.inbox: 'Unclassified',
+    HomeTab.projects: 'Projects',
     HomeTab.categories: 'Categories',
     HomeTab.rules: 'Rules',
   };
@@ -80,6 +83,7 @@ class _HomeShellState extends State<HomeShell> {
   List<_Destination> _destinations(int inboxCount) => [
     const _Destination(Icons.today_outlined, Icons.today, 'Today'),
     _Destination(Icons.inbox_outlined, Icons.inbox, 'Inbox', badge: inboxCount),
+    const _Destination(Icons.work_outline, Icons.work, 'Projects'),
     const _Destination(Icons.palette_outlined, Icons.palette, 'Categories'),
     const _Destination(Icons.rule_outlined, Icons.rule, 'Rules'),
   ];
@@ -90,6 +94,7 @@ class _HomeShellState extends State<HomeShell> {
       onOpenInbox: () => _go(HomeTab.inbox),
     ),
     HomeTab.inbox => InboxScreen(today: widget.today, data: widget.data),
+    HomeTab.projects => ProjectsScreen(data: widget.data),
     HomeTab.categories => CategoriesScreen(data: widget.data),
     HomeTab.rules => RulesScreen(data: widget.data, today: widget.today),
   };
@@ -101,6 +106,11 @@ class _HomeShellState extends State<HomeShell> {
         suggest: widget.suggest,
         focus: widget.focus,
         zone: widget.today.zone,
+      ),
+      HomeTab.projects when hasConfig => FloatingActionButton.extended(
+        onPressed: () => openProjectEditor(context, data: widget.data),
+        icon: const Icon(Icons.add),
+        label: const Text('Project'),
       ),
       HomeTab.categories when hasConfig => FloatingActionButton.extended(
         onPressed: () => openCategoryEditor(context, data: widget.data),

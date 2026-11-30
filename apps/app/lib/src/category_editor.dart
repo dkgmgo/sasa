@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:sasa_core/sasa_core.dart';
 
+import 'category_icons.dart';
 import 'category_style.dart';
 import 'data_controller.dart';
-import 'theme/pwani.dart';
-import 'theme/shapes.dart';
 
 /// Opens the editor for [editing], or for a new category when null.
 Future<void> openCategoryEditor(
@@ -18,7 +17,7 @@ Future<void> openCategoryEditor(
   ),
 );
 
-/// Form for one category: name, colour, weekly target, defaults and
+/// Form for one category: name, icon, weekly target, defaults and
 /// preferred time of day.
 class CategoryEditor extends StatefulWidget {
   const CategoryEditor({super.key, required this.data, this.editing});
@@ -34,7 +33,7 @@ class _CategoryEditorState extends State<CategoryEditor> {
   late final TextEditingController _name;
   late final TextEditingController _targetHours;
   late final TextEditingController _duration;
-  late String _color;
+  String? _icon;
   late Energy _energy;
   LocalTime? _windowStart;
   LocalTime? _windowEnd;
@@ -49,18 +48,10 @@ class _CategoryEditorState extends State<CategoryEditor> {
     _name = TextEditingController(text: c?.name ?? '');
     _targetHours = TextEditingController(text: _hours(c?.weeklyTargetMin ?? 0));
     _duration = TextEditingController(text: '${c?.defaultDurationMin ?? 30}');
-    _color = c?.color ?? _unusedColor();
+    _icon = c?.icon;
     _energy = c?.defaultEnergy ?? Energy.medium;
     _windowStart = c?.preferredWindow?.start;
     _windowEnd = c?.preferredWindow?.end;
-  }
-
-  String _unusedColor() {
-    final used = {for (final c in _config.categories) c.color.toUpperCase()};
-    return categoryPalette.firstWhere(
-      (p) => !used.contains(p.toUpperCase()),
-      orElse: () => categoryPalette.first,
-    );
   }
 
   static String _hours(int minutes) {
@@ -91,7 +82,7 @@ class _CategoryEditorState extends State<CategoryEditor> {
   Category get _category => Category(
     id: widget.editing?.id ?? newCategoryId(_config, _name.text),
     name: _name.text.trim(),
-    color: _color,
+    icon: _icon,
     weeklyTargetMin: _targetMin ?? -1,
     defaultEnergy: _energy,
     defaultDurationMin: _durationMin ?? 0,
@@ -200,20 +191,25 @@ class _CategoryEditorState extends State<CategoryEditor> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 16),
-          Text('Colour', style: theme.textTheme.bodyMedium),
+          Text('Icon', style: theme.textTheme.bodyMedium),
           const SizedBox(height: 8),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 4,
+            runSpacing: 4,
             children: [
-              for (final hex in {
-                ...categoryPalette,
-                if (parseHexColor(_color) != null) _color.toUpperCase(),
-              })
-                _Swatch(
-                  hex: hex,
-                  selected: hex.toUpperCase() == _color.toUpperCase(),
-                  onTap: () => setState(() => _color = hex),
+              _IconChoice(
+                icon: defaultCategoryIcon,
+                label: 'Default icon',
+                selected: !categoryIconData.containsKey(_icon),
+                onTap: () => setState(() => _icon = null),
+              ),
+              for (final MapEntry(key: name, value: icon)
+                  in categoryIconData.entries)
+                _IconChoice(
+                  icon: icon,
+                  label: 'Icon $name',
+                  selected: _icon == name,
+                  onTap: () => setState(() => _icon = name),
                 ),
             ],
           ),
@@ -296,39 +292,34 @@ class _CategoryEditorState extends State<CategoryEditor> {
   }
 }
 
-class _Swatch extends StatelessWidget {
-  const _Swatch({
-    required this.hex,
+class _IconChoice extends StatelessWidget {
+  const _IconChoice({
+    required this.icon,
+    required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final String hex;
+  final IconData icon;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = Color(parseHexColor(hex)!);
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Colour $hex',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Stack(
-          alignment: const Alignment(0, 0.4),
-          children: [
-            ArchMark(
-              color: color,
-              width: 42,
-              height: 48,
-              border: selected ? scheme.onSurface : scheme.outlineVariant,
-            ),
-            if (selected) Icon(Icons.check, color: textOn(color), size: 20),
-          ],
+    return IconButton(
+      tooltip: label,
+      isSelected: selected,
+      onPressed: onTap,
+      icon: Icon(icon),
+      style: IconButton.styleFrom(
+        backgroundColor: selected ? scheme.secondaryContainer : null,
+        foregroundColor: selected
+            ? scheme.onSecondaryContainer
+            : scheme.onSurfaceVariant,
+        side: BorderSide(
+          color: selected ? scheme.onSecondaryContainer : scheme.outlineVariant,
         ),
       ),
     );

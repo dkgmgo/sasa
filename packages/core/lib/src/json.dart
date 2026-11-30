@@ -87,6 +87,28 @@ T enumByName<T extends Enum>(List<T> values, String name, [String what = '']) {
 /// Serialises an instant as ISO-8601 UTC.
 String instantToJson(DateTime d) => d.toUtc().toIso8601String();
 
+final _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+/// Parses a strict `YYYY-MM-DD` calendar date as UTC midnight.
+DateTime parseDate(String s, [String what = 'date']) {
+  final m = _date.firstMatch(s);
+  if (m != null) {
+    final y = int.parse(m.group(1)!);
+    final mo = int.parse(m.group(2)!);
+    final d = int.parse(m.group(3)!);
+    final date = DateTime.utc(y, mo, d);
+    // DateTime rolls 30 February over to March: reject it instead.
+    if (date.month == mo && date.day == d) return date;
+  }
+  throw FormatException('Invalid date for "$what" (want YYYY-MM-DD): $s');
+}
+
+/// Serialises the calendar date of [d] as `YYYY-MM-DD`.
+String dateToJson(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
 /// Element-wise list equality.
 bool listEquals<T>(List<T> a, List<T> b) {
   if (identical(a, b)) return true;

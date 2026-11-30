@@ -11,7 +11,7 @@ List<Category> defaultCategories() => List.unmodifiable([
   const Category(
     id: 'reading',
     name: 'Reading',
-    color: '#F3E3C3',
+    icon: 'book',
     weeklyTargetMin: 8 * 60,
     defaultEnergy: Energy.medium,
     defaultDurationMin: 45,
@@ -19,7 +19,7 @@ List<Category> defaultCategories() => List.unmodifiable([
   Category(
     id: 'research',
     name: 'Research',
-    color: '#FF7A5C',
+    icon: 'science',
     weeklyTargetMin: 15 * 60,
     defaultEnergy: Energy.high,
     defaultDurationMin: 90,
@@ -28,7 +28,7 @@ List<Category> defaultCategories() => List.unmodifiable([
   const Category(
     id: 'writing',
     name: 'Writing/Blog',
-    color: '#0B7474',
+    icon: 'edit',
     weeklyTargetMin: 2 * 60,
     defaultEnergy: Energy.high,
     defaultDurationMin: 60,
@@ -36,7 +36,7 @@ List<Category> defaultCategories() => List.unmodifiable([
   const Category(
     id: 'news',
     name: 'News/Veille',
-    color: '#FFC9B8',
+    icon: 'newspaper',
     weeklyTargetMin: 60,
     defaultEnergy: Energy.low,
     defaultDurationMin: 20,
@@ -44,7 +44,7 @@ List<Category> defaultCategories() => List.unmodifiable([
   const Category(
     id: 'teaching',
     name: 'Teaching',
-    color: '#BDE7EC',
+    icon: 'school',
     // Teaching time is driven by the timetable, not a target.
     weeklyTargetMin: 0,
     defaultEnergy: Energy.medium,
@@ -53,7 +53,7 @@ List<Category> defaultCategories() => List.unmodifiable([
   const Category(
     id: 'admin',
     name: 'Admin',
-    color: '#0E3B43',
+    icon: 'assignment',
     weeklyTargetMin: 60,
     defaultEnergy: Energy.low,
     defaultDurationMin: 30,
