@@ -23,3 +23,8 @@ coverage/
 # Local secrets
 .env
 *.env
+
+# Android release signing
+key.properties
+*.jks
+*.keystore

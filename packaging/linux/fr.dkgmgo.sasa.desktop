@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sasa
+Comment=Local-first day organiser
+Exec=@APP_DIR@/sasa
+Icon=fr.dkgmgo.sasa
+Terminal=false
+Categories=Office;Calendar;
