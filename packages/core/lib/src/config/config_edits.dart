@@ -245,7 +245,8 @@ Set<CategoryProblem> categoryProblems(Category category, AppConfig config) {
 enum ProjectProblem {
   emptyName('Give it a name.'),
   duplicateName('Another project has this name.'),
-  badColor('Pick a colour.');
+  badColor('Pick a colour.'),
+  negativeTarget('The time a week cannot be negative.');
 
   const ProjectProblem(this.message);
   final String message;
@@ -263,6 +264,7 @@ Set<ProjectProblem> projectProblems(Project project, AppConfig config) {
         ))
       ProjectProblem.duplicateName,
     if (parseHexColor(project.color) == null) ProjectProblem.badColor,
+    if ((project.weeklyTargetMin ?? 0) < 0) ProjectProblem.negativeTarget,
   };
 }
 

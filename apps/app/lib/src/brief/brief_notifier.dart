@@ -1,7 +1,9 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:sasa_core/sasa_core.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../focus/focus_notifier.dart';
+import '../stats/report_sender.dart';
 
 /// Id of the (single) scheduled brief notification.
 const int briefNotificationId = 1;
@@ -13,10 +15,11 @@ const String briefPayload = 'today';
 abstract interface class BriefNotifier {
   /// Prepares the plugin; [onOpenToday] runs when the user taps the brief
   /// while the app is running, [onOpenFocus] when they tap a focus-timer
-  /// notification.
+  /// notification, [onOpenStats] when they tap the weekly report.
   Future<void> init({
     void Function()? onOpenToday,
     void Function()? onOpenFocus,
+    void Function(IsoWeek week)? onOpenStats,
   });
 
   /// Schedules the brief at [at], replacing any scheduled one. Exact when
@@ -63,6 +66,7 @@ final class LocalBriefNotifier implements BriefNotifier {
   Future<void> init({
     void Function()? onOpenToday,
     void Function()? onOpenFocus,
+    void Function(IsoWeek week)? onOpenStats,
   }) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -71,7 +75,10 @@ final class LocalBriefNotifier implements BriefNotifier {
       onDidReceiveNotificationResponse: (r) => switch (r.payload) {
         briefPayload => onOpenToday?.call(),
         focusPayload => onOpenFocus?.call(),
-        _ => null,
+        final p => switch (weekOfStatsPayload(p)) {
+          final week? => onOpenStats?.call(week),
+          null => null,
+        },
       },
     );
   }

@@ -96,6 +96,25 @@ void main() {
       expect(p.deadline, DateTime.utc(2026, 12, 15));
     });
 
+    test('weekly time: 4 h per project day unless set', () {
+      expect(proj('x').targetMin, 0);
+      expect(proj('x', days: {mon, wed}).targetMin, 480);
+      final set = Project(
+        id: 'x',
+        name: 'X',
+        color: '#0B7474',
+        weekdays: {mon, wed},
+        weeklyTargetMin: 300,
+      );
+      expect(set.targetMin, 300);
+      expect(set.toJson()['weeklyTargetMin'], 300);
+      expect(Project.fromJson(set.toJson()), set);
+      expect(proj('x').toJson().containsKey('weeklyTargetMin'), isFalse);
+      expect(set.copyWith(name: 'Y').weeklyTargetMin, 300);
+      expect(set.copyWith(defaultTarget: true).targetMin, 480);
+      expect(set == set.copyWith(weeklyTargetMin: 60), isFalse);
+    });
+
     test('copyWith can clear the deadline', () {
       final p = proj('x', deadline: DateTime.utc(2026, 12, 15));
       expect(p.copyWith(clearDeadline: true).deadline, isNull);
@@ -169,6 +188,13 @@ void main() {
 
     test('projectProblems: name, duplicates and colour', () {
       final c = base.copyWith(projects: [proj('thesis')]);
+      expect(
+        projectProblems(
+          Project(id: 'n', name: 'N', color: '#0B7474', weeklyTargetMin: -1),
+          c,
+        ),
+        {ProjectProblem.negativeTarget},
+      );
       expect(projectProblems(proj('sasa'), c), isEmpty);
       expect(projectProblems(proj('thesis'), c), isEmpty, reason: 'itself');
       expect(

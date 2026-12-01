@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'brief_command.dart';
 import 'context.dart';
 import 'notifier.dart';
+import 'report_command.dart';
 import 'secrets.dart';
 import 'status.dart';
 import 'suggest_command.dart';
@@ -16,9 +17,6 @@ import 'timer_commands.dart';
 
 /// Exit code for invalid usage (same convention as `sysexits.h` EX_USAGE).
 const int exitUsage = 64;
-
-/// Exit code used when a command exists but is not implemented yet.
-const int exitNotImplemented = 3;
 
 /// Runs the `sasa` CLI with [arguments], writing to [out] and [err].
 ///
@@ -77,9 +75,7 @@ Future<int> runSasa(
         ..addCommand(TickCommand(s))
         ..addCommand(InstallTimersCommand(s))
         ..addCommand(SuggestCommand(s))
-        ..addCommand(
-          _StubCommand('report', 'Generate the weekly report.', out),
-        );
+        ..addCommand(ReportCommand(s));
 
   try {
     final code = await runner.run(arguments);
@@ -108,24 +104,4 @@ CalendarSource calDavSource(CalDavAccount account, tz.Location zone) =>
 void closeHttp() {
   _http?.close();
   _http = null;
-}
-
-class _StubCommand extends Command<int> {
-  _StubCommand(this.name, this.description, this._out);
-
-  @override
-  final String name;
-
-  @override
-  final String description;
-
-  final StringSink _out;
-
-  @override
-  int run() {
-    _out.writeln(
-      '${placeholderMessage()} `sasa $name` is not implemented yet.',
-    );
-    return exitNotImplemented;
-  }
 }

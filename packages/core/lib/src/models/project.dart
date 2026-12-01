@@ -1,5 +1,8 @@
 import '../json.dart';
 
+/// Default weekly time of a project: this much per project day.
+const int projectDayTargetMin = 4 * 60;
+
 /// A body of work (a thesis, an app, a paper) that the user gives days of
 /// the week to, or puts on hold.
 ///
@@ -12,6 +15,7 @@ final class Project {
     Set<int> weekdays = const {},
     this.onHold = false,
     DateTime? deadline,
+    this.weeklyTargetMin,
   }) : weekdays = Set.unmodifiable(weekdays),
        deadline = deadline == null
            ? null
@@ -42,6 +46,7 @@ final class Project {
       null => null,
       final d => parseDate(d, 'deadline'),
     },
+    weeklyTargetMin: json.opt<int>('weeklyTargetMin'),
   );
 
   final String id;
@@ -60,6 +65,13 @@ final class Project {
   /// Calendar date (UTC midnight), shown as a countdown only.
   final DateTime? deadline;
 
+  /// Time the user wants to give it each week, in minutes; null: the
+  /// default, [projectDayTargetMin] per day in [weekdays].
+  final int? weeklyTargetMin;
+
+  /// [weeklyTargetMin], or its default.
+  int get targetMin => weeklyTargetMin ?? projectDayTargetMin * weekdays.length;
+
   Project copyWith({
     String? name,
     String? color,
@@ -67,6 +79,8 @@ final class Project {
     bool? onHold,
     DateTime? deadline,
     bool clearDeadline = false,
+    int? weeklyTargetMin,
+    bool defaultTarget = false,
   }) => Project(
     id: id,
     name: name ?? this.name,
@@ -74,6 +88,9 @@ final class Project {
     weekdays: weekdays ?? this.weekdays,
     onHold: onHold ?? this.onHold,
     deadline: clearDeadline ? null : deadline ?? this.deadline,
+    weeklyTargetMin: defaultTarget
+        ? null
+        : weeklyTargetMin ?? this.weeklyTargetMin,
   );
 
   Json toJson() => {
@@ -83,6 +100,7 @@ final class Project {
     'weekdays': weekdays.toList()..sort(),
     'onHold': onHold,
     if (deadline != null) 'deadline': dateToJson(deadline!),
+    if (weeklyTargetMin != null) 'weeklyTargetMin': weeklyTargetMin,
   };
 
   @override
@@ -93,6 +111,7 @@ final class Project {
       other.color == color &&
       other.onHold == onHold &&
       other.deadline == deadline &&
+      other.weeklyTargetMin == weeklyTargetMin &&
       other.weekdays.length == weekdays.length &&
       other.weekdays.containsAll(weekdays);
 
@@ -103,6 +122,7 @@ final class Project {
     color,
     onHold,
     deadline,
+    weeklyTargetMin,
     Object.hashAllUnordered(weekdays),
   );
 

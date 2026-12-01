@@ -21,6 +21,7 @@ void main() {
       plannedMin: 90,
       start: z(2026, 11, 8, 9),
       title: 'Deep research block',
+      projectId: 'thesis',
     ),
     SessionCompleted(
       sessionId: 's1',
@@ -29,6 +30,7 @@ void main() {
       start: z(2026, 11, 8, 9),
       end: z(2026, 11, 8, 10, 30),
       note: 'drafted §2',
+      projectId: 'thesis',
     ),
     SessionAbandoned(
       sessionId: 's2',
@@ -67,6 +69,7 @@ void main() {
     ),
     const DeadlineUpdated(deadlineId: 'thesis-ch2', hoursLeft: 32.5),
     const EnergyCheckin(energy: Energy.high),
+    const ReportGenerated(week: '2026-W45'),
   ];
 
   test('covers every documented event type', () {
@@ -85,6 +88,7 @@ void main() {
       'deadline.added',
       'deadline.updated',
       'energy.checkin',
+      'report.generated',
     });
     expect(knownEventTypes, samples.map((s) => s.type).toSet());
   });

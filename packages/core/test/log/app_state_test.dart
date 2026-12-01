@@ -116,6 +116,44 @@ void main() {
       expect(s.activeSessions, isEmpty);
     });
 
+    test('a session keeps its project; an end without one takes the '
+        "start's", () {
+      final end = t0.add(const Duration(minutes: 30));
+      SessionStarted withProject(String id) => SessionStarted(
+        sessionId: id,
+        activityId: 'act-$id',
+        categoryId: 'research',
+        plannedMin: 30,
+        start: t0,
+        projectId: 'thesis',
+      );
+      final s = AppState.fold([
+        ev(t0, withProject('s1')),
+        ev(t0, withProject('s2')),
+      ]);
+      expect(s.activeSessions['s1']!.projectId, 'thesis');
+      final ended = AppState.fold([
+        ev(t0, withProject('s1')),
+        ev(end, completed('s1', t0, end)),
+        ev(
+          end,
+          SessionCompleted(
+            sessionId: 's3',
+            activityId: 'act-s3',
+            categoryId: 'research',
+            start: t0,
+            end: end,
+            projectId: 'app',
+          ),
+        ),
+        ev(end, completed('s4', t0, end)),
+      ]);
+      expect(
+        {for (final x in ended.sessions) x.id: x.projectId},
+        {'s1': 'thesis', 's3': 'app', 's4': null},
+      );
+    });
+
     test('an end that sorts before its start (clock skew) still wins', () {
       final end = t0.add(const Duration(minutes: 30));
       // The phone's clock was behind: its "completed" is stamped earlier
@@ -324,6 +362,25 @@ void main() {
       ]);
       expect(s.deadlines['d1']!.done, isTrue);
     });
+  });
+
+  test('weekly reports are recorded per week and device', () {
+    final s = AppState.fold([
+      ev(z(2026, 11, 8, 17), const ReportGenerated(week: '2026-W45')),
+      ev(
+        z(2026, 11, 8, 18),
+        const ReportGenerated(week: '2026-W45'),
+        device: 'android-1',
+      ),
+      ev(z(2026, 11, 15, 17), const ReportGenerated(week: '2026-W46')),
+    ]);
+    expect(s.reports, {
+      '2026-W45': {'linux-1', 'android-1'},
+      '2026-W46': {'linux-1'},
+    });
+    expect(s.reportGenerated('2026-W45', 'android-1'), isTrue);
+    expect(s.reportGenerated('2026-W46', 'android-1'), isFalse);
+    expect(s.reportGenerated('2026-W47', 'linux-1'), isFalse);
   });
 
   test('latest energy check-in wins', () {

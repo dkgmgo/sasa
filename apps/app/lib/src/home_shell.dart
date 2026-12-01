@@ -30,6 +30,7 @@ class HomeShell extends StatefulWidget {
     required this.focus,
     this.nudges,
     this.showToday,
+    this.onOpenStats,
   });
 
   final DataController data;
@@ -44,6 +45,9 @@ class HomeShell extends StatefulWidget {
 
   /// Notifies when Today must be shown (the brief notification was tapped).
   final Listenable? showToday;
+
+  /// Opens the weekly stats.
+  final VoidCallback? onOpenStats;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -159,6 +163,12 @@ class _HomeShellState extends State<HomeShell> {
                       await widget.today.refresh();
                     },
             ),
+            if (widget.onOpenStats case final open?)
+              IconButton(
+                tooltip: 'Weekly stats',
+                icon: const Icon(Icons.insights_outlined),
+                onPressed: open,
+              ),
             IconButton(
               tooltip: 'Settings',
               icon: const Icon(Icons.settings_outlined),

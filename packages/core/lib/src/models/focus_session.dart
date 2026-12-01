@@ -11,6 +11,7 @@ final class FocusSession {
     required DateTime end,
     required this.completed,
     this.note,
+    this.projectId,
   }) : start = utcInstant(start),
        end = utcInstant(end);
 
@@ -22,6 +23,7 @@ final class FocusSession {
     end: json.reqInstant('end'),
     completed: json.req<bool>('completed'),
     note: json.opt<String>('note'),
+    projectId: json.opt<String>('projectId'),
   );
 
   final String id;
@@ -34,6 +36,9 @@ final class FocusSession {
   final bool completed;
   final String? note;
 
+  /// Null: no project, or logged before projects were.
+  final String? projectId;
+
   Duration get duration => end.difference(start);
 
   Json toJson() => {
@@ -44,6 +49,7 @@ final class FocusSession {
     'end': instantToJson(end),
     'completed': completed,
     if (note != null) 'note': note,
+    if (projectId != null) 'projectId': projectId,
   };
 
   @override
@@ -55,11 +61,20 @@ final class FocusSession {
       other.start == start &&
       other.end == end &&
       other.completed == completed &&
-      other.note == note;
+      other.note == note &&
+      other.projectId == projectId;
 
   @override
-  int get hashCode =>
-      Object.hash(id, activityId, categoryId, start, end, completed, note);
+  int get hashCode => Object.hash(
+    id,
+    activityId,
+    categoryId,
+    start,
+    end,
+    completed,
+    note,
+    projectId,
+  );
 
   @override
   String toString() => 'FocusSession($id, $categoryId, $start–$end)';

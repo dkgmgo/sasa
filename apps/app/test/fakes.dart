@@ -193,14 +193,17 @@ final class FakeBriefNotifier implements BriefNotifier {
   ({String title, String body, tz.TZDateTime at, bool exact})? pending;
 
   void Function()? onOpenFocus;
+  void Function(IsoWeek week)? onOpenStats;
 
   @override
   Future<void> init({
     void Function()? onOpenToday,
     void Function()? onOpenFocus,
+    void Function(IsoWeek week)? onOpenStats,
   }) async {
     this.onOpenToday = onOpenToday;
     this.onOpenFocus = onOpenFocus;
+    this.onOpenStats = onOpenStats;
   }
 
   @override

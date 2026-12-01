@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'context.dart';
 import 'notifier.dart';
+import 'report_command.dart';
 import 'timers.dart';
 
 /// Global options passed on to the timers' `ExecStart=`, as absolute paths.
@@ -119,9 +120,10 @@ final class InstallTimersCommand extends Command<int> {
 }
 
 /// `sasa tick`: the 15-minute background job. Sends due nudges as desktop
-/// notifications (once each, logged as `nudge.fired`) and keeps the brief
-/// timer in line with `config.json` (the brief time may have been changed
-/// on another device).
+/// notifications (once each, logged as `nudge.fired`), produces the weekly
+/// report on Sunday evening (once per device, logged as
+/// `report.generated`) and keeps the brief timer in line with
+/// `config.json` (the brief time may have been changed on another device).
 final class TickCommand extends Command<int> {
   TickCommand(this.s) {
     argParser
@@ -135,7 +137,12 @@ final class TickCommand extends Command<int> {
       ..addFlag(
         'nudges',
         defaultsTo: true,
-        help: 'Send due nudges (--no-nudges only checks the brief timer).',
+        help: 'Send due nudges (--no-nudges skips them).',
+      )
+      ..addFlag(
+        'report',
+        defaultsTo: true,
+        help: 'Produce the weekly report when due (--no-report skips it).',
       );
   }
 
@@ -146,8 +153,8 @@ final class TickCommand extends Command<int> {
 
   @override
   String get description =>
-      'Run due background work: send due nudges, keep the brief timer in '
-      'line with config.json.';
+      'Run due background work: send due nudges, produce the weekly report '
+      'on Sunday evening, keep the brief timer in line with config.json.';
 
   @override
   Future<int> run() async {
@@ -161,8 +168,68 @@ final class TickCommand extends Command<int> {
     final nudges = argResults!.flag('nudges')
         ? await _sendNudges(ctx, config, zone)
         : 0;
+    final report = argResults!.flag('report')
+        ? await _sendReport(ctx, config, zone)
+        : 0;
     final timer = await _syncBriefTimer(config);
-    return nudges != 0 ? nudges : timer;
+    return [nudges, report, timer].firstWhere((c) => c != 0, orElse: () => 0);
+  }
+
+  /// On Sunday evening, once per device: saves the weekly report (unless
+  /// another device already did), notifies, and logs it as generated. A
+  /// failed notification is tried again at the next tick.
+  Future<int> _sendReport(
+    FolderContext ctx,
+    AppConfig config,
+    tz.Location zone,
+  ) async {
+    final deviceId = ctx.device.deviceId;
+    if (deviceId == null) {
+      s.out.writeln(
+        'Weekly report: not produced, this machine has no device '
+        'id (open the Sasa app here once).',
+      );
+      return 0;
+    }
+    final log = ctx.folder.eventLog(deviceId: deviceId, clock: s.clock);
+    final state = (await log.load()).state;
+    final week = weeklyReportDue(
+      state: state,
+      deviceId: deviceId,
+      now: s.clock.now(),
+      zone: zone,
+    );
+    if (week == null) {
+      s.out.writeln('Weekly report: not due.');
+      return 0;
+    }
+    final stats = await loadWeekStats(
+      s,
+      globalResults!,
+      ctx,
+      config,
+      zone,
+      state,
+      week,
+    );
+    final saved = await ctx.folder.saveReport(
+      week,
+      renderWeeklyReport(stats, zone: zone),
+      overwrite: false,
+    );
+    final (title, body) = weeklyReportNotification(stats);
+    try {
+      await s.notifier.notify(title, body);
+    } on NotifyFailed catch (e) {
+      s.err.writeln('Could not show the weekly report: ${e.message}.');
+      return exitUnavailable;
+    }
+    await log.append(ReportGenerated(week: '$week'));
+    s.out.writeln(
+      'Weekly report $week: ${saved ? 'saved to' : 'already in'} '
+      '${ctx.folder.reportPath(week)}.',
+    );
+    return 0;
   }
 
   /// Posts each nudge due to fire, then logs it as fired; a nudge whose

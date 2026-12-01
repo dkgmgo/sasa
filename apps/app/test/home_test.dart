@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sasa/main.dart';
 import 'package:sasa/src/category_style.dart';
 import 'package:sasa/src/device_settings.dart';
+import 'package:sasa/src/stats/stats_screen.dart';
 import 'package:sasa_core/sasa_core.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -59,6 +60,7 @@ void main() {
   late MemoryFolderAccess access;
   late MemoryDeviceSettings settings;
   late FakeClock clock;
+  late AppServices services;
 
   void setSize(WidgetTester tester, Size size) {
     tester.view.physicalSize = size;
@@ -76,6 +78,7 @@ void main() {
     List<Project> projects = const [],
     List<MappingRule> rules = const [phdRule],
     List<Nudge> nudges = const [],
+    List<EventPayload> logged = const [],
   }) async {
     setSize(tester, size);
     access = MemoryFolderAccess();
@@ -85,6 +88,10 @@ void main() {
       AppConfig.defaults(clock: clock)
           .copyWith(rules: rules, projects: projects, nudges: nudges),
     );
+    final otherDevice = folder.eventLog(deviceId: 'android-9', clock: clock);
+    for (final e in logged) {
+      await otherDevice.append(e);
+    }
     final source = FakeSource(
       events: [
         ev('Lab meeting', 'PhD', p(9, 9), p(9, 10)),
@@ -108,7 +115,7 @@ void main() {
     );
     await tester.pumpWidget(
       SasaApp(
-        services: testServices(
+        services: services = testServices(
           platform: SourcePlatform.linux,
           settings: settings = MemoryDeviceSettings(
             syncFolder: syncA,
@@ -713,6 +720,8 @@ void main() {
       expect(sasa.id, 'sasa');
       expect(sasa.weekdays, {DateTime.tuesday, DateTime.thursday});
       expect(sasa.onHold, isFalse);
+      expect(sasa.weeklyTargetMin, isNull, reason: 'left empty: default');
+      expect(sasa.targetMin, 480);
 
       await tester.tap(find.text('Sasa'));
       await tester.pumpAndSettle();
@@ -728,6 +737,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('On hold'), findsOneWidget);
       expect((await saved()).projects.single.onHold, isTrue);
+    });
+
+    testWidgets('time a week: empty is 4 h per day, else the hours set', (
+      tester,
+    ) async {
+      await start(tester, projects: [thesis]);
+      await tab(tester, 'Projects');
+      await tester.tap(find.text('Thesis'));
+      await tester.pumpAndSettle();
+      final hours = find.widgetWithText(TextField, 'Time a week');
+      expect(
+        find.text('Empty: 4 h per project day (4 h). Shown in Weekly stats.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Wed'));
+      await tester.pump();
+      expect(
+        find.text('Empty: 4 h per project day (8 h). Shown in Weekly stats.'),
+        findsOneWidget,
+      );
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.enterText(hours, 'lots');
+      await tester.pump();
+      expect(find.text('Enter a number of hours.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(hours, '6,5');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect((await saved()).projects.single.weeklyTargetMin, 390);
+
+      // Emptied again: back to the default.
+      await tester.tap(find.text('Thesis'));
+      await tester.pumpAndSettle();
+      expect(find.text('6.50'), findsOneWidget);
+      await tester.enterText(hours, '');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect((await saved()).projects.single.weeklyTargetMin, isNull);
     });
 
     testWidgets('a rule links its tasks to a project', (tester) async {
@@ -1063,6 +1112,170 @@ void main() {
       final context = tester.element(find.text('Lab meeting'));
       expect(Theme.of(context).brightness, Brightness.dark);
       expect(Theme.of(context).useMaterial3, isTrue);
+    });
+  });
+
+  group('Stats', () {
+    SessionCompleted done(String id, String cat, DateTime start, int min) =>
+        SessionCompleted(
+          sessionId: id,
+          activityId: 'x',
+          categoryId: cat,
+          start: start,
+          end: start.add(Duration(minutes: min)),
+        );
+
+    final logged = [
+      done('a', 'reading', p(9, 8), 45),
+      done('b', 'research', p(3, 9), 90),
+    ];
+
+    testWidgets('this week: planned vs actual vs target, days, nudges', (
+      tester,
+    ) async {
+      await start(tester, nudges: defaultNudges(), logged: logged);
+      await tester.tap(find.byTooltip('Weekly stats'));
+      await tester.pumpAndSettle();
+      expect(find.text('This week · W46'), findsOneWidget);
+      expect(find.text('Mon 9 Nov – Sun 15 Nov 2026'), findsOneWidget);
+      expect(find.text('The week so far'), findsOneWidget);
+      expect(
+        find.text('Focus 45 min in 1 session · 3 % of 27 h'),
+        findsOneWidget,
+      );
+      // Lab meeting (PhD calendar → Research) is planned; the lecture is
+      // unclassified.
+      expect(
+        find.text('Planned 1 h in the calendar · 3 h unclassified'),
+        findsOneWidget,
+      );
+      expect(find.text('45 min of 8 h (9 %) · planned 0 min'), findsOneWidget);
+      expect(find.text('0 min of 15 h (0 %) · planned 1 h'), findsOneWidget);
+      // Heatmap: Monday's reading.
+      expect(find.text('45′'), findsOneWidget);
+      // Reading 45 min on Monday keeps "Read a paper".
+      expect(find.text('Mon kept'), findsOneWidget);
+      expect(find.text('Nudges: 1 kept, 0 missed, 1 open'), findsOneWidget);
+      // No week after the current one.
+      final next = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.chevron_right),
+      );
+      expect(next.onPressed, isNull);
+    });
+
+    testWidgets('previous week, back, and saving the report', (tester) async {
+      await start(tester, nudges: defaultNudges(), logged: logged);
+      await tester.tap(find.byTooltip('Weekly stats'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Week 45'), findsOneWidget);
+      expect(find.text('The week'), findsOneWidget);
+      expect(
+        find.text('1 h 30 of 15 h (10 %) · planned 0 min'),
+        findsOneWidget,
+      );
+      expect(find.text('Tue missed'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Save the report to reports/'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Report saved to Sasa/reports/2026-W45.md.'),
+        findsOneWidget,
+      );
+      final text = await SasaFolder(access.folder(syncA.ref))
+          .loadReport(IsoWeek(2026, 45));
+      expect(text, startsWith('# Week 2026-W45\n'));
+
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.text('This week · W46'), findsOneWidget);
+    });
+
+    testWidgets('time per project', (tester) async {
+      await start(
+        tester,
+        projects: [
+          Project(
+            id: 'thesis',
+            name: 'Thesis',
+            color: '#336699',
+            weekdays: const {DateTime.monday, DateTime.tuesday},
+          ),
+          Project(id: 'paused', name: 'Paused', color: '#999999', onHold: true),
+        ],
+        rules: const [
+          MappingRule(
+            field: MatchField.calendar,
+            pattern: 'PhD',
+            categoryId: 'research',
+            projectId: 'thesis',
+          ),
+        ],
+        logged: [
+          ...logged,
+          SessionCompleted(
+            sessionId: 'c',
+            activityId: 'x',
+            categoryId: 'research',
+            start: p(10, 9),
+            end: p(10, 9, 30),
+            projectId: 'thesis',
+          ),
+        ],
+      );
+      await tester.tap(find.byTooltip('Weekly stats'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: find.byType(StatsScreen),
+          matching: find.text('Projects'),
+        ),
+        200,
+      );
+      expect(find.text('Thesis'), findsOneWidget);
+      expect(find.text('30 min of 8 h (6 %) · 1 session'), findsOneWidget);
+      expect(find.text('No project'), findsOneWidget);
+      expect(find.text('45 min · 1 session'), findsOneWidget);
+      expect(find.text('Paused'), findsNothing);
+    });
+
+    testWidgets('no Projects card without projects', (tester) async {
+      await start(tester, logged: logged);
+      await tester.tap(find.byTooltip('Weekly stats'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(StatsScreen),
+          matching: find.text('Projects', skipOffstage: false),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('fits a narrow phone', (tester) async {
+      await start(
+        tester,
+        size: const Size(320, 1600),
+        nudges: defaultNudges(),
+        logged: [
+          ...logged,
+          done('c', 'research', p(10, 9), 150),
+          done('d', 'writing', p(11, 9), 75),
+        ],
+      );
+      await tester.tap(find.byTooltip('Weekly stats'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('2h30'), findsOneWidget);
+    });
+
+    testWidgets('the report notification opens its week', (tester) async {
+      await start(tester, logged: logged);
+      services.openStats(IsoWeek(2026, 45));
+      await tester.pumpAndSettle();
+      expect(find.text('Weekly stats'), findsOneWidget);
+      expect(find.text('Week 45'), findsOneWidget);
     });
   });
 }

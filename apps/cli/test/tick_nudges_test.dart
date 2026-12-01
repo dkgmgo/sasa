@@ -43,7 +43,7 @@ void main() {
     final out = StringBuffer();
     final err = StringBuffer();
     final code = await runSasa(
-      [...global, 'tick', ...args],
+      [...global, 'tick', '--no-report', ...args],
       out,
       err,
       env: env,

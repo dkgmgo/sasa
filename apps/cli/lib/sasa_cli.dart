@@ -4,6 +4,7 @@ library;
 export 'src/brief_command.dart';
 export 'src/context.dart';
 export 'src/notifier.dart';
+export 'src/report_command.dart';
 export 'src/runner.dart';
 export 'src/secrets.dart';
 export 'src/status.dart';

@@ -49,6 +49,7 @@ const Set<String> knownEventTypes = {
   DeadlineAdded.typeName,
   DeadlineUpdated.typeName,
   EnergyCheckin.typeName,
+  ReportGenerated.typeName,
 };
 
 /// Decodes [e]'s data. Unknown types give [UnknownEvent]; a newer schema
@@ -76,6 +77,7 @@ EventPayload decodePayload(LogEvent e) {
       DeadlineAdded.typeName => DeadlineAdded._fromJson(data),
       DeadlineUpdated.typeName => DeadlineUpdated._fromJson(data),
       EnergyCheckin.typeName => EnergyCheckin._fromJson(data),
+      ReportGenerated.typeName => ReportGenerated._fromJson(data),
       _ => UnknownEvent(e.type, data),
     };
   } on ArgumentError catch (err) {
@@ -145,6 +147,7 @@ final class SessionStarted extends EventPayload {
     required this.plannedMin,
     required DateTime start,
     this.title,
+    this.projectId,
   }) : start = utcInstant(start) {
     if (plannedMin < 0) throw ArgumentError('plannedMin must be ≥ 0');
   }
@@ -156,6 +159,7 @@ final class SessionStarted extends EventPayload {
     plannedMin: j.req<int>('plannedMin'),
     start: j.reqInstant('start'),
     title: j.opt<String>('title'),
+    projectId: j.opt<String>('projectId'),
   );
 
   static const typeName = 'session.started';
@@ -170,6 +174,9 @@ final class SessionStarted extends EventPayload {
   /// restart) can show it. Absent in events written before it existed.
   final String? title;
 
+  /// Project of the activity; null: none, or logged before projects were.
+  final String? projectId;
+
   @override
   String get type => typeName;
 
@@ -181,6 +188,7 @@ final class SessionStarted extends EventPayload {
     'plannedMin': plannedMin,
     'start': instantToJson(start),
     if (title != null) 'title': title,
+    if (projectId != null) 'projectId': projectId,
   };
 }
 
@@ -194,6 +202,7 @@ sealed class SessionEnded extends EventPayload {
     required DateTime start,
     required DateTime end,
     this.note,
+    this.projectId,
   }) : start = utcInstant(start),
        end = utcInstant(end) {
     if (this.end.isBefore(this.start)) {
@@ -208,6 +217,9 @@ sealed class SessionEnded extends EventPayload {
   final DateTime end;
   final String? note;
 
+  /// Project of the activity; null: none, or logged before projects were.
+  final String? projectId;
+
   @override
   Json toJson() => {
     'sessionId': sessionId,
@@ -216,6 +228,7 @@ sealed class SessionEnded extends EventPayload {
     'start': instantToJson(start),
     'end': instantToJson(end),
     if (note != null) 'note': note,
+    if (projectId != null) 'projectId': projectId,
   };
 }
 
@@ -228,6 +241,7 @@ final class SessionCompleted extends SessionEnded {
     required super.start,
     required super.end,
     super.note,
+    super.projectId,
   });
 
   factory SessionCompleted._fromJson(Json j) => SessionCompleted(
@@ -237,6 +251,7 @@ final class SessionCompleted extends SessionEnded {
     start: j.reqInstant('start'),
     end: j.reqInstant('end'),
     note: j.opt<String>('note'),
+    projectId: j.opt<String>('projectId'),
   );
 
   static const typeName = 'session.completed';
@@ -254,6 +269,7 @@ final class SessionAbandoned extends SessionEnded {
     required super.start,
     required super.end,
     super.note,
+    super.projectId,
   });
 
   factory SessionAbandoned._fromJson(Json j) => SessionAbandoned(
@@ -263,6 +279,7 @@ final class SessionAbandoned extends SessionEnded {
     start: j.reqInstant('start'),
     end: j.reqInstant('end'),
     note: j.opt<String>('note'),
+    projectId: j.opt<String>('projectId'),
   );
 
   static const typeName = 'session.abandoned';
@@ -602,4 +619,26 @@ final class EnergyCheckin extends EventPayload {
 
   @override
   Json toJson() => {'energy': energy.name};
+}
+
+// ---- Weekly report ----
+
+/// This device produced the weekly report of [week] (`2026-W45`) and told
+/// the user about it. Each device does so once per week.
+final class ReportGenerated extends EventPayload {
+  const ReportGenerated({required this.week});
+
+  factory ReportGenerated._fromJson(Json j) =>
+      ReportGenerated(week: j.req<String>('week'));
+
+  static const typeName = 'report.generated';
+
+  /// ISO week, as `2026-W45`.
+  final String week;
+
+  @override
+  String get type => typeName;
+
+  @override
+  Json toJson() => {'week': week};
 }

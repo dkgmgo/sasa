@@ -35,6 +35,9 @@ final class DataController extends ChangeNotifier {
   LogSnapshot? get snapshot => _snapshot;
   List<ConfigConflict> get conflicts => _conflicts;
 
+  /// The app folder; null until one is open.
+  SasaFolder? get folder => _folder;
+
   /// This device's log; null until a folder is open.
   EventLog? get log => _log;
 

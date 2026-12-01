@@ -12,6 +12,7 @@ import '../nudges/nudge_notifier.dart';
 import '../nudges/nudge_sender.dart';
 import '../secret_store.dart';
 import '../source_setup.dart';
+import '../stats/report_sender.dart';
 import 'brief_notifier.dart';
 import 'brief_scheduler.dart';
 
@@ -49,7 +50,8 @@ void backgroundDispatcher() {
 }
 
 /// The tick's work, with the same building blocks as the app (no UI): send
-/// the nudges due to fire, then re-render and reschedule the next brief.
+/// the nudges due to fire, produce the weekly report on Sunday evening,
+/// then re-render and reschedule the next brief.
 Future<void> runBackgroundTick({Clock? clock}) async {
   final c = clock ?? FunctionClock(DateTime.now);
   final settings = PrefsDeviceSettings(idPrefix: 'android');
@@ -89,6 +91,23 @@ Future<void> runBackgroundTick({Clock? clock}) async {
     zone: zone,
     calDav: await calDavSourceFrom(SecureSecretStore(), zone),
   );
+  final folder = data.folder;
+  if (log != null && folder != null) {
+    try {
+      await sendWeeklyReport(
+        config: config,
+        state: state,
+        folder: folder,
+        log: log,
+        source: setup.source,
+        notifier: LocalReportNotifier(),
+        clock: c,
+        zone: zone,
+      );
+    } on Exception catch (e) {
+      debugPrint('Sasa weekly report failed: ${e.runtimeType}');
+    }
+  }
   await BriefScheduler(
     notifier: notifier,
     clock: c,

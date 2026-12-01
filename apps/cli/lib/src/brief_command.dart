@@ -101,7 +101,23 @@ Future<(List<CalEvent>?, List<TaskItem>?)> loadDay(
   FolderContext ctx,
   tz.Location zone,
   DateTime now,
-) async {
+) {
+  final day = TodayWindow.of(now, zone);
+  return loadRange(s, g, ctx, zone, day.dayStart, day.dayEnd);
+}
+
+/// The events overlapping `[from, to)` and (unless [tasks] is false) the
+/// tasks, from the CalDAV account found for this machine; null for what
+/// could not be loaded (explained on `s.err`).
+Future<(List<CalEvent>?, List<TaskItem>?)> loadRange(
+  CliServices s,
+  ArgResults g,
+  FolderContext ctx,
+  tz.Location zone,
+  DateTime from,
+  DateTime to, {
+  bool tasks = true,
+}) async {
   final secrets = await findCalDavAccount(
     env: s.env,
     envFilePath: g.option('secrets-file') ?? defaultEnvFile(s.env),
@@ -112,13 +128,13 @@ Future<(List<CalEvent>?, List<TaskItem>?)> loadDay(
   final account = secrets.account;
   if (account == null) {
     s.err.writeln(
-      'No CalDAV account: no events or tasks are read. Run '
+      'No CalDAV account: no ${tasks ? 'events or tasks are' : 'events are'} '
+      'read. Run '
       '`sasa status` for where it is looked up.',
     );
     return (null, null);
   }
   final source = s.sourceFor(account, zone);
-  final day = TodayWindow.of(now, zone);
   Future<T?> attempt<T>(String what, Future<T> Function() load) async {
     try {
       return await load().timeout(sourceTimeout);
@@ -131,7 +147,7 @@ Future<(List<CalEvent>?, List<TaskItem>?)> loadDay(
   }
 
   return (
-    await attempt('events', () => source.events(day.dayStart, day.dayEnd)),
-    await attempt('tasks', source.tasks),
+    await attempt('events', () => source.events(from, to)),
+    tasks ? await attempt('tasks', source.tasks) : null,
   );
 }

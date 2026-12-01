@@ -18,7 +18,8 @@ Future<void> openProjectEditor(
   ),
 );
 
-/// Form for one project: name, colour, its days, on hold and deadline.
+/// Form for one project: name, colour, its days, time a week, on hold and
+/// deadline.
 class ProjectEditor extends StatefulWidget {
   const ProjectEditor({super.key, required this.data, this.editing});
 
@@ -31,6 +32,7 @@ class ProjectEditor extends StatefulWidget {
 
 class _ProjectEditorState extends State<ProjectEditor> {
   late final TextEditingController _name;
+  late final TextEditingController _hours;
   late String _color;
   late Set<int> _days;
   late bool _onHold;
@@ -48,6 +50,25 @@ class _ProjectEditorState extends State<ProjectEditor> {
     _days = {...?p?.weekdays};
     _onHold = p?.onHold ?? false;
     _deadline = p?.deadline;
+    _hours = TextEditingController(
+      text: switch (p?.weeklyTargetMin) {
+        null => '',
+        final m => _hoursText(m),
+      },
+    );
+  }
+
+  static String _hoursText(int minutes) {
+    final h = minutes / 60;
+    return h == h.roundToDouble() ? '${h.round()}' : h.toStringAsFixed(2);
+  }
+
+  /// `(minutes, ok)`: empty is the default (null); not a number is not ok.
+  (int?, bool) get _targetMin {
+    final t = _hours.text.trim();
+    if (t.isEmpty) return (null, true);
+    final h = double.tryParse(t.replaceAll(',', '.'));
+    return h == null ? (null, false) : ((h * 60).round(), true);
   }
 
   String _unusedColor() {
@@ -61,6 +82,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
   @override
   void dispose() {
     _name.dispose();
+    _hours.dispose();
     super.dispose();
   }
 
@@ -71,6 +93,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
     weekdays: _days,
     onHold: _onHold,
     deadline: _deadline,
+    weeklyTargetMin: _targetMin.$1,
   );
 
   Future<void> _apply(ConfigEdit edit) async {
@@ -128,7 +151,9 @@ class _ProjectEditorState extends State<ProjectEditor> {
   Widget build(BuildContext context) {
     final project = _project;
     final problems = projectProblems(project, _config);
-    final canSave = problems.isEmpty && !_saving;
+    final hoursOk = _targetMin.$2;
+    final canSave = problems.isEmpty && hoursOk && !_saving;
+    final defaultMin = projectDayTargetMin * _days.length;
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -205,6 +230,25 @@ class _ProjectEditorState extends State<ProjectEditor> {
                             setState(() => on ? _days.add(d) : _days.remove(d)),
                 ),
             ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _hours,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Time a week',
+              suffixText: 'h',
+              hintText: _hoursText(defaultMin),
+              helperText:
+                  'Empty: ${formatMinutes(projectDayTargetMin)} per project '
+                  'day (${formatMinutes(defaultMin)}). Shown in Weekly stats.',
+              errorText: !hoursOk
+                  ? 'Enter a number of hours.'
+                  : problems.contains(ProjectProblem.negativeTarget)
+                  ? ProjectProblem.negativeTarget.message
+                  : null,
+            ),
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
           SwitchListTile(

@@ -14,6 +14,7 @@ final class ActiveSession {
     required this.start,
     required this.device,
     this.title,
+    this.projectId,
   });
 
   final String sessionId;
@@ -28,6 +29,9 @@ final class ActiveSession {
   /// Null for sessions started before titles were logged.
   final String? title;
 
+  /// Null: no project, or started before projects were logged.
+  final String? projectId;
+
   @override
   bool operator ==(Object other) =>
       other is ActiveSession &&
@@ -37,7 +41,8 @@ final class ActiveSession {
       other.plannedMin == plannedMin &&
       other.start == start &&
       other.device == device &&
-      other.title == title;
+      other.title == title &&
+      other.projectId == projectId;
 
   @override
   int get hashCode => Object.hash(
@@ -48,6 +53,7 @@ final class ActiveSession {
     start,
     device,
     title,
+    projectId,
   );
 }
 
@@ -255,6 +261,7 @@ final class AppState {
     required Map<String, PaperRecord> papers,
     required Map<String, DeadlineRecord> deadlines,
     required List<EnergyRecord> energy,
+    required Map<String, Set<String>> reports,
     required this.eventCount,
     required this.lastEventAt,
   }) : sessions = List.unmodifiable(sessions),
@@ -265,7 +272,11 @@ final class AppState {
        _teachingPrepared = Map.unmodifiable(teachingPrepared),
        papers = Map.unmodifiable(papers),
        deadlines = Map.unmodifiable(deadlines),
-       energy = List.unmodifiable(energy);
+       energy = List.unmodifiable(energy),
+       reports = Map.unmodifiable({
+         for (final e in reports.entries)
+           e.key: Set<String>.unmodifiable(e.value),
+       });
 
   /// State of an empty log.
   static final AppState empty = AppState.fold(const []);
@@ -336,6 +347,13 @@ final class AppState {
   /// Timestamp of the newest event.
   final DateTime? lastEventAt;
 
+  /// Devices that produced each week's report, by week (`2026-W45`).
+  final Map<String, Set<String>> reports;
+
+  /// Whether [device] already produced the report of [week].
+  bool reportGenerated(String week, String device) =>
+      reports[week]?.contains(device) ?? false;
+
   EnergyRecord? get latestEnergy => energy.isEmpty ? null : energy.last;
 
   /// Number of skips of [activityId] at or after [since].
@@ -361,7 +379,8 @@ final class AppState {
       _mapEquals(other._teachingPrepared, _teachingPrepared) &&
       _mapEquals(other.papers, papers) &&
       _mapEquals(other.deadlines, deadlines) &&
-      listEquals(other.energy, energy);
+      listEquals(other.energy, energy) &&
+      _mapEquals(other.reports, reports, _setEquals<String>);
 
   @override
   int get hashCode => Object.hash(
@@ -381,13 +400,18 @@ final class AppState {
 String _teachingKey(String uid, DateTime start) =>
     '$uid@${start.toUtc().toIso8601String()}';
 
-bool _mapEquals<K, V>(Map<K, V> a, Map<K, V> b) {
+bool _mapEquals<K, V>(Map<K, V> a, Map<K, V> b, [bool Function(V, V)? equals]) {
   if (a.length != b.length) return false;
   for (final e in a.entries) {
-    if (!b.containsKey(e.key) || b[e.key] != e.value) return false;
+    if (!b.containsKey(e.key)) return false;
+    final other = b[e.key] as V;
+    if (!(equals?.call(e.value, other) ?? other == e.value)) return false;
   }
   return true;
 }
+
+bool _setEquals<T>(Set<T> a, Set<T> b) =>
+    a.length == b.length && a.containsAll(b);
 
 /// Mutable accumulator behind [AppState.fold].
 final class _Folder {
@@ -400,6 +424,7 @@ final class _Folder {
   final papers = <String, PaperRecord>{};
   final deadlines = <String, DeadlineRecord>{};
   final energy = <EnergyRecord>[];
+  final reports = <String, Set<String>>{};
 
   // Changes that arrived (in ts order) before the record they change, e.g.
   // from a device whose clock is behind. Applied, in order, when the record
@@ -423,10 +448,11 @@ final class _Folder {
             start: p.start,
             device: e.device,
             title: p.title,
+            projectId: p.projectId,
           ),
         );
       case SessionEnded():
-        active.remove(p.sessionId);
+        final started = active.remove(p.sessionId);
         sessions.putIfAbsent(
           p.sessionId,
           () => FocusSession(
@@ -437,6 +463,7 @@ final class _Folder {
             end: p.end,
             completed: p is SessionCompleted,
             note: p.note,
+            projectId: p.projectId ?? started?.projectId,
           ),
         );
       case SuggestionShown():
@@ -500,6 +527,8 @@ final class _Folder {
         }
       case EnergyCheckin():
         energy.add(EnergyRecord(at, p.energy));
+      case ReportGenerated():
+        (reports[p.week] ??= {}).add(e.device);
       case UnknownEvent():
         break;
     }
@@ -521,6 +550,7 @@ final class _Folder {
     papers: papers,
     deadlines: deadlines,
     energy: energy,
+    reports: reports,
     eventCount: count,
     lastEventAt: last,
   );

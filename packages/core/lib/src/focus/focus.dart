@@ -107,6 +107,7 @@ final class FocusRun {
     required this.categoryId,
     required this.title,
     required this.timer,
+    this.projectId,
   });
 
   /// Starts [activity] now for [plannedMin] (its planned time, or
@@ -123,6 +124,7 @@ final class FocusRun {
     categoryId: activity.categoryId,
     title: activity.title,
     timer: FocusTimer(start: now, plannedMin: plannedMin, pomodoro: pomodoro),
+    projectId: activity.projectId,
   );
 
   /// Continues a session found in the log, e.g. after the app restarted.
@@ -137,6 +139,7 @@ final class FocusRun {
       plannedMin: s.plannedMin,
       pomodoro: pomodoro,
     ),
+    projectId: s.projectId,
   );
 
   final String sessionId;
@@ -145,12 +148,16 @@ final class FocusRun {
   final String title;
   final FocusTimer timer;
 
+  /// The activity's project; null: none.
+  final String? projectId;
+
   FocusRun extend([int minutes = extendStepMin]) => FocusRun(
     sessionId: sessionId,
     activityId: activityId,
     categoryId: categoryId,
     title: title,
     timer: timer.extend(minutes),
+    projectId: projectId,
   );
 
   /// The event that opens the session in the log.
@@ -161,6 +168,7 @@ final class FocusRun {
     plannedMin: timer.plannedMin,
     start: timer.start,
     title: title,
+    projectId: projectId,
   );
 
   /// **Done**: the session counts from its start to [now], capped at the
@@ -173,6 +181,7 @@ final class FocusRun {
     start: timer.start,
     end: _endAt(now),
     note: _clean(note),
+    projectId: projectId,
   );
 
   /// **Abandon**: same span rules as [done].
@@ -183,6 +192,7 @@ final class FocusRun {
     start: timer.start,
     end: _endAt(now),
     note: _clean(note),
+    projectId: projectId,
   );
 
   DateTime _endAt(DateTime now) {

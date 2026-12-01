@@ -26,6 +26,8 @@ import 'src/setup_controller.dart';
 import 'src/setup_screen.dart';
 import 'src/source_controller.dart';
 import 'src/source_setup.dart';
+import 'src/stats/stats_controller.dart';
+import 'src/stats/stats_screen.dart';
 import 'src/suggest/suggest_controller.dart';
 import 'src/theme/pwani.dart';
 import 'src/theme_controller.dart';
@@ -75,6 +77,7 @@ Future<void> main() async {
   await notifier?.init(
     onOpenToday: services.openToday,
     onOpenFocus: services.openFocus,
+    onOpenStats: services.openStats,
   );
   runApp(SasaApp(services: services));
 }
@@ -112,6 +115,12 @@ final class AppServices {
     suggest = SuggestController(data: data, today: today, clock: clock);
     focus = FocusController(data: data, clock: clock, notifier: focusNotifier);
     nudges = NudgeController(data: data, today: today, clock: clock);
+    stats = StatsController(
+      data: data,
+      sources: sources,
+      clock: clock,
+      zone: () => today.zone,
+    );
     brief = briefNotifier == null
         ? null
         : BriefController(
@@ -138,6 +147,9 @@ final class AppServices {
 
   /// Today's nudges: snooze and dismiss.
   late final NudgeController nudges;
+
+  /// The week shown on the Stats screen.
+  late final StatsController stats;
 
   /// Schedules the morning brief notification (Android; Linux uses the
   /// `sasa` timers). Null when not available.
@@ -166,6 +178,20 @@ final class AppServices {
         MaterialPageRoute<void>(builder: (_) => FocusScreen(focus: focus)),
       );
     }
+  }
+
+  /// Shows the Stats screen on [week] (the weekly report was tapped), or
+  /// on the current week.
+  void openStats([IsoWeek? week]) {
+    final nav = navigatorKey.currentState;
+    if (nav == null) return;
+    nav
+      ..popUntil((r) => r.isFirst)
+      ..push(
+        MaterialPageRoute<void>(
+          builder: (_) => StatsScreen(controller: stats, initialWeek: week),
+        ),
+      );
   }
 
   /// The app came back to the foreground.
@@ -303,6 +329,7 @@ class HomeScreen extends StatelessWidget {
     focus: services.focus,
     nudges: services.nudges,
     showToday: services.todayRequests,
+    onOpenStats: services.openStats,
     onOpenSetup: () => _openSetup(context),
     onOpenSettings: () => Navigator.of(context).push(
       MaterialPageRoute<void>(

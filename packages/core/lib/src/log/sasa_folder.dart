@@ -4,6 +4,8 @@ import 'dart:math';
 import '../clock.dart';
 import '../config/app_config.dart';
 import '../json.dart';
+import '../stats/iso_week.dart';
+import '../stats/weekly_report.dart';
 import 'event_log.dart';
 import 'sync_folder.dart';
 
@@ -44,6 +46,24 @@ final class SasaFolder {
   final String root;
 
   String get configPath => '$root/config.json';
+
+  /// `reports/2026-W45.md`, inside the app folder.
+  String reportPath(IsoWeek week) => weeklyReportPath(week, root: root);
+
+  /// Reads [week]'s report; null when there is none.
+  Future<String?> loadReport(IsoWeek week) => folder.read(reportPath(week));
+
+  /// Writes [week]'s report. With [overwrite] false, an existing report
+  /// (e.g. written by another device) is kept and false is returned.
+  Future<bool> saveReport(
+    IsoWeek week,
+    String markdown, {
+    bool overwrite = true,
+  }) async {
+    if (!overwrite && await loadReport(week) != null) return false;
+    await folder.write(reportPath(week), markdown);
+    return true;
+  }
 
   /// The event log of this device.
   EventLog eventLog({

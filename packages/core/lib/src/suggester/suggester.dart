@@ -112,6 +112,11 @@ final class SuggestContext {
 /// Id of the activity for task [uid].
 String taskActivityId(String uid) => 'task:$uid';
 
+/// The task uid of an activity id made by [taskActivityId]; null for other
+/// activities.
+String? taskUidOfActivity(String activityId) =>
+    activityId.startsWith('task:') ? activityId.substring(5) : null;
+
 /// Open tasks that a rule classifies, as activities. Unclassified tasks are
 /// left to the inbox: without a category there is nothing to score.
 List<Activity> taskCandidates(Iterable<TaskItem> tasks, AppConfig config) {

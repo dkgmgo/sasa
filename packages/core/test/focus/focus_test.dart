@@ -138,6 +138,41 @@ void main() {
       expect(back.done(at(10)).activityId, 'template:deep-research');
     });
 
+    test("the activity's project is logged at start and end", () {
+      final r = FocusRun.start(
+        sessionId: 's2',
+        activity: Activity(
+          id: taskActivityId('t1'),
+          title: 'Fix sync',
+          categoryId: 'research',
+          durationMin: 30,
+          energy: Energy.medium,
+          source: ActivitySource.task,
+          projectId: 'app',
+        ),
+        plannedMin: 30,
+        now: t0,
+      );
+      expect(r.started.projectId, 'app');
+      expect(r.extend().done(at(5)).projectId, 'app');
+      expect(r.abandon(at(5)).projectId, 'app');
+      final state = AppState.fold([
+        LogEvent(
+          id: 'e2',
+          ts: t0,
+          device: 'android-1',
+          type: SessionStarted.typeName,
+          v: eventSchemaVersion,
+          data: r.started.toJson(),
+        ),
+      ]);
+      expect(
+        FocusRun.resume(state.activeSessions['s2']!).done(at(5)).projectId,
+        'app',
+      );
+      expect(run.started.projectId, isNull);
+    });
+
     test('resuming a session logged without a title', () {
       final back = FocusRun.resume(
         ActiveSession(
