@@ -8,6 +8,8 @@ import '../caldav_account.dart';
 import '../data_controller.dart';
 import '../device_settings.dart';
 import '../folder_access.dart';
+import '../nudges/nudge_notifier.dart';
+import '../nudges/nudge_sender.dart';
 import '../secret_store.dart';
 import '../source_setup.dart';
 import 'brief_notifier.dart';
@@ -46,8 +48,8 @@ void backgroundDispatcher() {
   });
 }
 
-/// The tick's work, with the same building blocks as the app (no UI):
-/// re-render and reschedule the next brief.
+/// The tick's work, with the same building blocks as the app (no UI): send
+/// the nudges due to fire, then re-render and reschedule the next brief.
 Future<void> runBackgroundTick({Clock? clock}) async {
   final c = clock ?? FunctionClock(DateTime.now);
   final settings = PrefsDeviceSettings(idPrefix: 'android');
@@ -61,6 +63,25 @@ Future<void> runBackgroundTick({Clock? clock}) async {
   final config = data.config;
   if (config == null) return;
   final zone = locationOrDefault(config.timeZone);
+  final notifier = LocalBriefNotifier();
+  await notifier.init();
+  // Nudges first: they need neither the calendar nor the network.
+  final log = data.log;
+  final state = data.snapshot?.state ?? AppState.empty;
+  if (log != null) {
+    try {
+      await sendDueNudges(
+        config: config,
+        state: state,
+        log: log,
+        notifier: LocalNudgeNotifier(),
+        clock: c,
+        zone: zone,
+      );
+    } on Exception catch (e) {
+      debugPrint('Sasa nudges failed: ${e.runtimeType}');
+    }
+  }
   final setup = await setUpSource(
     platform: SourcePlatform.android,
     settings: settings,
@@ -68,10 +89,8 @@ Future<void> runBackgroundTick({Clock? clock}) async {
     zone: zone,
     calDav: await calDavSourceFrom(SecureSecretStore(), zone),
   );
-  final notifier = LocalBriefNotifier();
-  await notifier.init();
   await BriefScheduler(
     notifier: notifier,
     clock: c,
-  ).reschedule(config: config, source: setup.source, zone: zone);
+  ).reschedule(config: config, source: setup.source, zone: zone, state: state);
 }

@@ -41,7 +41,8 @@ MappingRule listRule(String list, {String? project}) => MappingRule(
 void main() {
   // Wednesday 11 November 2026, 10:00 in Paris.
   final now = p(2026, 11, 11, 10);
-  final base = AppConfig.defaults(clock: FakeClock(now));
+  final base = AppConfig.defaults(clock: FakeClock(now))
+      .copyWith(nudges: const []);
 
   group('Project', () {
     test('round-trips JSON; the deadline is a plain date', () {

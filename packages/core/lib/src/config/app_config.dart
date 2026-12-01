@@ -64,6 +64,12 @@ final class AppConfig {
         throw ArgumentError('Duplicate project id ${p.id}');
       }
     }
+    final nudgeIds = <String>{};
+    for (final n in nudges) {
+      if (!nudgeIds.add(n.id)) {
+        throw ArgumentError('Duplicate nudge id ${n.id}');
+      }
+    }
   }
 
   /// Fresh configuration with the default categories and settings.
@@ -73,7 +79,7 @@ final class AppConfig {
     freeBlocks: FreeBlockSettings.defaults(),
     categories: defaultCategories(),
     rules: const [],
-    nudges: const [],
+    nudges: defaultNudges(),
     weights: const SuggesterWeights(),
   );
 
@@ -125,13 +131,20 @@ final class AppConfig {
         throw FormatException('Duplicate project id ${p.id}');
       }
     }
+    final nudges = data.reqList('nudges', (e) => Nudge.fromJson(asJson(e)));
+    final nudgeIds = <String>{};
+    for (final n in nudges) {
+      if (!nudgeIds.add(n.id)) {
+        throw FormatException('Duplicate nudge id ${n.id}');
+      }
+    }
     return AppConfig(
       updatedAt: data.reqInstant('updatedAt'),
       timeZone: data.req<String>('timeZone'),
       freeBlocks: FreeBlockSettings.fromJson(data.reqObject('freeBlocks')),
       categories: categories,
       rules: data.reqList('rules', (e) => MappingRule.fromJson(asJson(e))),
-      nudges: data.reqList('nudges', (e) => Nudge.fromJson(asJson(e))),
+      nudges: nudges,
       weights: SuggesterWeights.fromJson(data.reqObject('weights')),
       // Optional: absent in files written before it existed.
       inboxIgnored: switch (data.opt<List<Object?>>('inboxIgnored')) {
@@ -149,10 +162,28 @@ final class AppConfig {
   }
 
   /// Schema version written by this code.
-  static const int currentVersion = 1;
+  static const int currentVersion = 2;
 
   /// `_migrations[n]` turns a version-n document into version n+1.
-  static final Map<int, Json Function(Json)> _migrations = {};
+  static final Map<int, Json Function(Json)> _migrations = {1: _seedNudges};
+
+  /// Version 1 had no way to edit nudges, so an empty list there is not a
+  /// choice: version 2 gets the starter nudges whose category still exists.
+  static Json _seedNudges(Json v1) {
+    final nudges = v1.reqList('nudges', (e) => e);
+    if (nudges.isNotEmpty) return {...v1, 'version': 2};
+    final categoryIds = {
+      for (final c in v1.reqList('categories', asJson)) c.req<String>('id'),
+    };
+    return {
+      ...v1,
+      'version': 2,
+      'nudges': [
+        for (final n in defaultNudges())
+          if (categoryIds.contains(n.categoryId)) n.toJson(),
+      ],
+    };
+  }
 
   int get version => currentVersion;
   final DateTime updatedAt;

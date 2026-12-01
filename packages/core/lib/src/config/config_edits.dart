@@ -2,7 +2,9 @@ import '../brief/brief_settings.dart';
 import '../clock.dart';
 import '../models/category.dart';
 import '../models/inbox_ignore.dart';
+import '../models/local_time.dart';
 import '../models/mapping_rule.dart';
+import '../models/nudge.dart';
 import '../models/project.dart';
 import 'app_config.dart';
 
@@ -62,8 +64,8 @@ abstract final class ConfigEdits {
     );
   };
 
-  /// Removes the category [id] and every rule and suggestion template that
-  /// points at it.
+  /// Removes the category [id] and every rule, suggestion template and
+  /// nudge that points at it.
   static ConfigEdit removeCategory(String id) => (c) {
     if (c.categoryById(id) == null) {
       throw ConfigEditConflict('Category $id no longer exists');
@@ -80,6 +82,31 @@ abstract final class ConfigEdits {
       templates: [
         for (final t in c.templates)
           if (t.categoryId != id) t,
+      ],
+      nudges: [
+        for (final n in c.nudges)
+          if (n.categoryId != id) n,
+      ],
+    );
+  };
+
+  /// Replaces the nudge with the same id, or appends [nudge].
+  static ConfigEdit putNudge(Nudge nudge) => (c) {
+    final i = c.nudges.indexWhere((x) => x.id == nudge.id);
+    return c.copyWith(
+      nudges: i < 0 ? [...c.nudges, nudge] : ([...c.nudges]..[i] = nudge),
+    );
+  };
+
+  /// Removes the nudge [id].
+  static ConfigEdit removeNudge(String id) => (c) {
+    if (!c.nudges.any((n) => n.id == id)) {
+      throw ConfigEditConflict('Nudge $id no longer exists');
+    }
+    return c.copyWith(
+      nudges: [
+        for (final n in c.nudges)
+          if (n.id != id) n,
       ],
     );
   };
@@ -162,6 +189,10 @@ String newCategoryId(AppConfig config, String name) => _newId(name, {
   for (final c in config.categories) c.id,
 }, fallback: 'category');
 
+/// A stable id for a new nudge called [title], like [newCategoryId].
+String newNudgeId(AppConfig config, String title) =>
+    _newId(title, {for (final n in config.nudges) n.id}, fallback: 'nudge');
+
 /// A stable id for a new project called [name], like [newCategoryId].
 String newProjectId(AppConfig config, String name) =>
     _newId(name, {for (final p in config.projects) p.id}, fallback: 'project');
@@ -233,6 +264,75 @@ Set<ProjectProblem> projectProblems(Project project, AppConfig config) {
       ProjectProblem.duplicateName,
     if (parseHexColor(project.color) == null) ProjectProblem.badColor,
   };
+}
+
+/// Why a nudge cannot be saved.
+enum NudgeProblem {
+  emptyTitle('Give it a title.'),
+  unknownCategory('Choose a category.'),
+  noDays('Pick at least one day.'),
+  badWindow('The window must end after it starts.'),
+  badMinutes('The time that counts must be 1 min to 24 h.'),
+  badDuration('The session length must be 1 min to 24 h.');
+
+  const NudgeProblem(this.message);
+  final String message;
+}
+
+/// A nudge as typed in the editor, possibly not valid yet.
+final class NudgeDraft {
+  const NudgeDraft({
+    required this.title,
+    required this.categoryId,
+    required this.weekdays,
+    required this.period,
+    required this.start,
+    required this.end,
+    required this.minMinutes,
+    required this.durationMin,
+  });
+
+  /// The editor's starting point for [n].
+  factory NudgeDraft.of(Nudge n) => NudgeDraft(
+    title: n.title,
+    categoryId: n.categoryId,
+    weekdays: n.schedule.weekdays,
+    period: n.schedule.period,
+    start: n.window.start,
+    end: n.window.end,
+    minMinutes: n.minMinutes,
+    durationMin: n.durationMin,
+  );
+
+  final String title;
+  final String categoryId;
+  final Set<int> weekdays;
+  final SchedulePeriod period;
+  final LocalTime start;
+  final LocalTime end;
+  final int minMinutes;
+  final int durationMin;
+
+  /// Why it cannot be saved into [config]; empty when it can.
+  Set<NudgeProblem> problems(AppConfig config) => {
+    if (title.trim().isEmpty) NudgeProblem.emptyTitle,
+    if (config.categoryById(categoryId) == null) NudgeProblem.unknownCategory,
+    if (weekdays.isEmpty) NudgeProblem.noDays,
+    if (end.compareTo(start) <= 0) NudgeProblem.badWindow,
+    if (minMinutes < 1 || minMinutes > 1440) NudgeProblem.badMinutes,
+    if (durationMin < 1 || durationMin > 1440) NudgeProblem.badDuration,
+  };
+
+  /// The nudge, with [id]. Only call when [problems] is empty.
+  Nudge build(String id) => Nudge(
+    id: id,
+    title: title.trim(),
+    categoryId: categoryId,
+    schedule: Schedule(weekdays: weekdays, period: period),
+    window: TimeWindow(start, end),
+    minMinutes: minMinutes,
+    durationMin: durationMin,
+  );
 }
 
 /// Why a rule cannot be saved.

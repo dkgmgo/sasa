@@ -106,16 +106,12 @@ class _CategoryEditorState extends State<CategoryEditor> {
   Future<void> _delete() async {
     final c = widget.editing!;
     final rules = _config.rules.where((r) => r.categoryId == c.id).length;
+    final nudges = _config.nudges.where((n) => n.categoryId == c.id).length;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
         title: Text('Delete “${c.name}”?'),
-        content: Text(
-          rules == 0
-              ? 'Items in it become unclassified.'
-              : 'Its $rules rule${rules == 1 ? '' : 's'} will be deleted '
-                    'too, and their items become unclassified.',
-        ),
+        content: Text(_deleteConsequences(rules, nudges)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(d).pop(false),
@@ -324,4 +320,16 @@ class _IconChoice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What else goes when a category with [rules] rules and [nudges] nudges is
+/// deleted.
+String _deleteConsequences(int rules, int nudges) {
+  final items = rules == 0
+      ? 'Items in it become unclassified.'
+      : 'Its $rules rule${rules == 1 ? '' : 's'} will be deleted too, and '
+            'their items become unclassified.';
+  if (nudges == 0) return items;
+  return '$items Its $nudges nudge${nudges == 1 ? '' : 's'} will be deleted '
+      'too.';
 }

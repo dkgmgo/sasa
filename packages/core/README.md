@@ -33,3 +33,13 @@ Storage goes through the `SyncFolder` interface: `MemorySyncFolder` for tests, `
 **Another one** shows the next best, twice; then you pick among the three seen. **Start** runs a focus timer for the activity (**Start just 10 min** for a short one), and **Done** or **Abandon** records the session in your log.
 
 `sasa suggest --minutes 30` overrides the calendar, `--energy low` filters, `--count 3` lists more.
+
+## Nudges
+
+A nudge is a recurring reminder, such as "Read a paper" or "Write a blog post". Fresh configurations start with these two; edit them in Settings -> Nudges.
+
+- **Schedule:** the weekdays it runs on and a reminder window (e.g. weekdays, 09:00–11:00).
+- **Done when:** at least so many minutes of focus sessions in its category, counted over the current local day or ISO week (Monday 00:00 to Monday 00:00, so a daylight-saving change never shifts it). Completed and abandoned sessions both count for the time they lasted.
+- **Due:** on a scheduled day, from the window start until midnight, if it is not done, not dismissed for the day or week, and not snoozed. A due nudge is a candidate for "I'm free" and is listed in the morning brief.
+- **One notification:** the background tick (every 15 min with `sasa tick` on Linux, about hourly on Android) sends it once when the window starts, and records `nudge.fired` in the log so no other tick or device sends it again. A window missed entirely (device off) stays silent.
+- **Snooze:** moves it to the start of the next free block today, or one hour later when you are free until the end of the day, and brings exactly one more notification then (up to 2 h late). With no free time left today, dismiss it instead.

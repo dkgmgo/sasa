@@ -7,6 +7,8 @@ import 'package:timezone/timezone.dart' as tz;
 import 'category_style.dart';
 import 'focus/focus_controller.dart';
 import 'focus/focus_screen.dart';
+import 'nudges/nudge_controller.dart';
+import 'nudges/nudges_card.dart';
 import 'suggest/suggest_controller.dart';
 import 'suggest/suggest_sheet.dart';
 import 'theme/pwani.dart';
@@ -16,9 +18,17 @@ import 'today_controller.dart';
 /// Today: the timeline of events and free blocks, coloured by category, and
 /// the open tasks due soon.
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, required this.controller, this.onOpenInbox});
+  const TodayScreen({
+    super.key,
+    required this.controller,
+    this.onOpenInbox,
+    this.nudges,
+  });
 
   final TodayController controller;
+
+  /// Shows today's open nudges when given.
+  final NudgeController? nudges;
 
   /// Shows the Unclassified inbox.
   final VoidCallback? onOpenInbox;
@@ -62,6 +72,7 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
         if (view != null) _Header(view: view),
         if (view != null) _ProjectsCard(view: view),
+        if (widget.nudges case final n?) NudgesCard(controller: n, zone: zone),
         for (final (icon, text) in loadErrors(_c))
           _ErrorCard(icon: icon, text: text),
         if (unclassified > 0)

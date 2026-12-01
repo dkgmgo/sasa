@@ -78,6 +78,36 @@ void main() {
       expect(n.body, isNot(contains('Lecture')));
     });
 
+    test('lists the nudges of the day, minus those already done', () async {
+      await scheduler.reschedule(config: config, source: source, zone: paris);
+      expect(notifier.scheduled.last.body, contains('Nudges: Read a paper'));
+
+      // 30 min of Reading logged early on Monday: done for the day.
+      final state = AppState.fold([
+        LogEvent(
+          id: 'e1',
+          ts: p(9, 6),
+          device: 'linux-1',
+          type: SessionCompleted.typeName,
+          v: eventSchemaVersion,
+          data: SessionCompleted(
+            sessionId: 's1',
+            activityId: 'x',
+            categoryId: 'reading',
+            start: p(9, 5, 30),
+            end: p(9, 6),
+          ).toJson(),
+        ),
+      ]);
+      await scheduler.reschedule(
+        config: config,
+        source: source,
+        zone: paris,
+        state: state,
+      );
+      expect(notifier.scheduled.last.body, isNot(contains('Nudges')));
+    });
+
     test('inexact when exact alarms are not allowed', () async {
       notifier.exact = false;
       final s = await scheduler.reschedule(

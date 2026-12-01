@@ -6,6 +6,7 @@ import '../helpers.dart';
 /// Working hours 08:30–12:30 and 14:00–19:00 on weekdays, no buffer, and
 /// "calendar Cours → Teaching".
 final config = AppConfig.defaults(clock: FakeClock(z(2026, 1, 1))).copyWith(
+  nudges: const [],
   freeBlocks: FreeBlockSettings(
     workingHours: WorkingHours.weekdays([
       w('08:30', '12:30'),

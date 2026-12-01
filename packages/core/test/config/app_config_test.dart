@@ -23,10 +23,17 @@ void main() {
       expect(config.categories.map((c) => c.id).toSet(), hasLength(6));
     });
 
+    test('two starter nudges', () {
+      expect(config.nudges.map((n) => n.title), [
+        'Read a paper',
+        'Write a blog post',
+      ]);
+    });
+
     test('updatedAt comes from the clock, version is current', () {
       expect(config.updatedAt, DateTime.utc(2026, 11, 8, 12));
       expect(config.version, AppConfig.currentVersion);
-      expect(AppConfig.currentVersion, 1);
+      expect(AppConfig.currentVersion, 2);
     });
 
     test('free-block settings, time zone and weights', () {
@@ -40,9 +47,8 @@ void main() {
       expect(config.weights.skipPenalty, 0.30);
     });
 
-    test('no rules or nudges until the user creates them', () {
+    test('no rules until the user creates them', () {
       expect(config.rules, isEmpty);
-      expect(config.nudges, isEmpty);
     });
 
     test('starter templates, one per kind of work', () {
@@ -105,7 +111,7 @@ void main() {
 
     test('carries version and UTC updatedAt', () {
       final json = config.toJson();
-      expect(json['version'], 1);
+      expect(json['version'], 2);
       expect(json['updatedAt'], '2026-11-08T12:00:00.000Z');
     });
 
@@ -152,13 +158,13 @@ void main() {
     });
 
     test('newer version is refused', () {
-      final json = encodeDecode(config)..['version'] = 2;
+      final json = encodeDecode(config)..['version'] = 3;
       expect(
         () => AppConfig.fromJson(json),
         throwsA(
           isA<UnsupportedConfigVersion>()
-              .having((e) => e.found, 'found', 2)
-              .having((e) => e.supported, 'supported', 1),
+              .having((e) => e.found, 'found', 3)
+              .having((e) => e.supported, 'supported', 2),
         ),
       );
     });
@@ -179,6 +185,52 @@ void main() {
         () => AppConfig.fromJson(encodeDecode(config)..remove('categories')),
         throwsFormatException,
       );
+    });
+
+    test('duplicate nudge ids are rejected', () {
+      final json = encodeDecode(config);
+      final list = json['nudges']! as List<Object?>;
+      json['nudges'] = [...list, list.first];
+      expect(() => AppConfig.fromJson(json), throwsFormatException);
+      expect(
+        () => config.copyWith(nudges: [...config.nudges, config.nudges.first]),
+        throwsArgumentError,
+      );
+    });
+
+    group('version 1', () {
+      Map<String, Object?> v1(AppConfig c) => encodeDecode(c)..['version'] = 1;
+
+      test('an empty nudge list gets the starter nudges', () {
+        final migrated = AppConfig.fromJson(
+          v1(config.copyWith(nudges: const [])),
+        );
+        expect(migrated.nudges, defaultNudges());
+        expect(migrated.toJson()['version'], 2);
+      });
+
+      test('only those whose category still exists', () {
+        final noWriting = config.copyWith(
+          nudges: const [],
+          categories: [
+            for (final c in config.categories)
+              if (c.id != 'writing') c,
+          ],
+        );
+        expect(AppConfig.fromJson(v1(noWriting)).nudges.map((n) => n.id), [
+          'read-paper',
+        ]);
+      });
+
+      test('existing nudges are kept as they are', () {
+        final mine = config.copyWith(nudges: [config.nudges.last]);
+        expect(AppConfig.fromJson(v1(mine)).nudges, [config.nudges.last]);
+      });
+    });
+
+    test('an empty nudge list stays empty from version 2 on', () {
+      final none = config.copyWith(nudges: const []);
+      expect(AppConfig.fromJson(encodeDecode(none)).nudges, isEmpty);
     });
 
     test('duplicate category ids are rejected', () {

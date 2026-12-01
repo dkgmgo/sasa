@@ -41,10 +41,12 @@ final class BriefScheduler {
   /// When the calendar cannot be loaded and a brief is already scheduled,
   /// that one is kept (it was rendered from real data less than a tick
   /// ago), unless [force] (the settings just changed: the time must move).
+  /// Nudges already satisfied in [state] are left out of the brief.
   Future<BriefStatus> reschedule({
     required AppConfig config,
     required CalendarSource? source,
     required tz.Location zone,
+    AppState? state,
     bool force = false,
   }) async {
     final next = nextBriefAt(config.brief, after: clock.now(), zone: zone);
@@ -73,6 +75,9 @@ final class BriefScheduler {
       tasks: tasks ?? const [],
       zone: zone,
       at: next,
+      nudgeSatisfied: state == null
+          ? null
+          : (n) => isNudgeSatisfied(n, state: state, now: next, zone: zone),
     );
     await notifier.schedule(
       title: brief.title,
@@ -156,6 +161,7 @@ final class BriefController extends ChangeNotifier {
         config: config,
         source: sources.setup?.source,
         zone: zone(),
+        state: data.snapshot?.state,
         force: force,
       );
       _scheduledFor = (config.brief, config.timeZone);

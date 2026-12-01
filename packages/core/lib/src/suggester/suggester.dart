@@ -21,6 +21,7 @@ import '../models/local_time.dart';
 import '../models/nudge.dart';
 import '../models/project.dart';
 import '../models/task_item.dart';
+import '../nudges.dart';
 import '../projects.dart';
 import '../time_zones.dart';
 
@@ -106,24 +107,6 @@ final class SuggestContext {
       state.skipsOf(activityId, since: now.subtract(skipMemory));
 }
 
-/// Minutes of ended focus sessions (completed or abandoned: both are time
-/// spent) in [categoryId] that fall inside `[from, to)`.
-int categoryMinutes(
-  AppState state,
-  String categoryId,
-  DateTime from,
-  DateTime to,
-) {
-  var total = Duration.zero;
-  for (final s in state.sessions) {
-    if (s.categoryId != categoryId) continue;
-    final start = s.start.isAfter(from) ? s.start : from;
-    final end = s.end.isBefore(to) ? s.end : to;
-    if (end.isAfter(start)) total += end.difference(start);
-  }
-  return total.inMinutes;
-}
-
 // ---- Candidates ----
 
 /// Id of the activity for task [uid].
@@ -177,7 +160,7 @@ List<Activity> templateCandidates(AppConfig config) => [
 /// A nudge is due on a scheduled weekday once its window has started, for
 /// the rest of that day, unless: it is satisfied (at least `minMinutes` of
 /// its category in the current day or week), it was dismissed in the
-/// current period, or it is snoozed past now.
+/// current period, or it is snoozed past now (see [checkNudge]).
 List<Activity> nudgeCandidates(SuggestContext ctx) {
   final out = <Activity>[];
   for (final n in ctx.config.nudges) {
@@ -198,29 +181,9 @@ List<Activity> nudgeCandidates(SuggestContext ctx) {
   return out;
 }
 
-/// Whether [nudge] is due now (see [nudgeCandidates]).
-bool isNudgeDue(Nudge nudge, SuggestContext ctx) {
-  if (!nudge.schedule.weekdays.contains(ctx.weekday)) return false;
-  if (ctx.localTime.compareTo(nudge.window.start) < 0) return false;
-  final periodStart = nudgePeriodStart(nudge, ctx);
-  if (categoryMinutes(ctx.state, nudge.categoryId, periodStart, ctx.now) >=
-      nudge.minMinutes) {
-    return false;
-  }
-  final s = ctx.state.nudges[nudge.id];
-  if (s?.lastDismissed case final d? when !d.isBefore(periodStart)) {
-    return false;
-  }
-  if (s?.snoozedUntil case final u? when u.isAfter(ctx.now)) return false;
-  return true;
-}
-
-/// Start of the day or week over which [nudge] is judged.
-DateTime nudgePeriodStart(Nudge nudge, SuggestContext ctx) =>
-    switch (nudge.schedule.period) {
-      SchedulePeriod.day => ctx.dayStart,
-      SchedulePeriod.week => ctx.weekStart,
-    };
+/// Whether [nudge] is due now (see [checkNudge]).
+bool isNudgeDue(Nudge nudge, SuggestContext ctx) =>
+    checkNudge(nudge, state: ctx.state, now: ctx.now, zone: ctx.zone).isDue;
 
 /// Every candidate: tasks, then due nudges, then templates.
 List<Activity> allCandidates(Iterable<TaskItem> tasks, SuggestContext ctx) => [

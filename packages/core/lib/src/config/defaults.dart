@@ -2,6 +2,7 @@ import '../models/activity_template.dart';
 import '../models/category.dart';
 import '../models/energy.dart';
 import '../models/local_time.dart';
+import '../models/nudge.dart';
 
 /// Time zone used until the user picks another.
 const String defaultTimeZone = 'Europe/Paris';
@@ -90,5 +91,39 @@ List<ActivityTemplate> defaultTemplates() => List.unmodifiable(const [
     categoryId: 'writing',
     durationMin: 60,
     minChunkMin: 30,
+  ),
+]);
+
+/// The starter nudges: read a paper on weekdays, write a blog post weekly.
+List<Nudge> defaultNudges() => List.unmodifiable([
+  Nudge(
+    id: 'read-paper',
+    title: 'Read a paper',
+    categoryId: 'reading',
+    schedule: Schedule(
+      weekdays: const {
+        DateTime.monday,
+        DateTime.tuesday,
+        DateTime.wednesday,
+        DateTime.thursday,
+        DateTime.friday,
+      },
+      period: SchedulePeriod.day,
+    ),
+    window: TimeWindow(const LocalTime(9, 0), const LocalTime(11, 0)),
+    minMinutes: 30,
+    durationMin: 45,
+  ),
+  Nudge(
+    id: 'write-blog',
+    title: 'Write a blog post',
+    categoryId: 'writing',
+    schedule: Schedule(
+      weekdays: const {DateTime.sunday},
+      period: SchedulePeriod.week,
+    ),
+    window: TimeWindow(const LocalTime(14, 0), const LocalTime(18, 0)),
+    minMinutes: 45,
+    durationMin: 60,
   ),
 ]);

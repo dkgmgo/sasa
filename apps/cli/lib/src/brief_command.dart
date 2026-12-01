@@ -62,12 +62,23 @@ final class BriefCommand extends Command<int> {
     }
 
     final (events, tasks) = await loadDay(s, globalResults!, ctx, zone, now);
+    // Read only: nudges already done this day or week are left out.
+    final state =
+        (await ctx.folder
+                .eventLog(
+                  deviceId: ctx.device.deviceId ?? 'cli',
+                  clock: s.clock,
+                )
+                .load())
+            .state;
     final brief = BriefRenderer(clock: s.clock).render(
       config: config,
       events: events ?? const [],
       eventsLoaded: events != null,
       tasks: tasks ?? const [],
       zone: zone,
+      nudgeSatisfied: (n) =>
+          isNudgeSatisfied(n, state: state, now: now, zone: zone),
     );
     s.out.writeln(brief.text);
     if (!argResults!.flag('notify')) return 0;

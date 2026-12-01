@@ -5,6 +5,7 @@ import 'package:sasa_core/sasa_core.dart';
 import 'brief/brief_scheduler.dart';
 import 'brief/brief_settings_section.dart';
 import 'data_controller.dart';
+import 'nudges/nudges_screen.dart';
 import 'source_controller.dart';
 import 'theme_controller.dart';
 
@@ -94,6 +95,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
               if (widget.data case final data? when data.config != null) ...[
+                const _Header('Nudges'),
+                ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Recurring nudges'),
+                  subtitle: Text(switch (data.config!.nudges.length) {
+                    0 => 'None',
+                    1 => '1 nudge',
+                    final n => '$n nudges',
+                  }),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => NudgesScreen(data: data),
+                    ),
+                  ),
+                ),
                 const _Header('Morning brief'),
                 BriefSettingsSection(
                   data: data,

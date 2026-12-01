@@ -75,6 +75,7 @@ void main() {
     DateTime? at,
     List<Project> projects = const [],
     List<MappingRule> rules = const [phdRule],
+    List<Nudge> nudges = const [],
   }) async {
     setSize(tester, size);
     access = MemoryFolderAccess();
@@ -82,7 +83,7 @@ void main() {
     clock = FakeClock(at ?? p(9, 10, 30));
     await folder.saveConfig(
       AppConfig.defaults(clock: clock)
-          .copyWith(rules: rules, projects: projects),
+          .copyWith(rules: rules, projects: projects, nudges: nudges),
     );
     final source = FakeSource(
       events: [
@@ -829,6 +830,132 @@ void main() {
       await tester.tap(find.text("I'm free"));
       await settle(tester);
       expect(find.text('Thesis day'), findsOneWidget);
+    });
+  });
+
+  group('Nudges', () {
+    Future<void> openNudges(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 nudges'), findsOneWidget);
+      await tester.tap(find.text('Recurring nudges'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Today shows a due nudge; snooze moves it to the next '
+        'free block', (tester) async {
+      await start(tester, nudges: defaultNudges());
+      expect(find.text('Read a paper'), findsOneWidget);
+      expect(find.text('Not done yet · 0 min of 30 min today'), findsOneWidget);
+      // Sunday's blog nudge is not shown on a Monday.
+      expect(find.text('Write a blog post'), findsNothing);
+
+      await tester.tap(find.textContaining('Snooze to '));
+      await tester.pumpAndSettle();
+      final s = (await loggedState()).nudges['read-paper']!;
+      expect(s.snoozedUntil, isNotNull);
+      expect(s.snoozedUntil!.isAfter(clock.now()), isTrue);
+      expect(find.textContaining('Snoozed until '), findsOneWidget);
+      expect(find.textContaining('Snooze to '), findsNothing);
+    });
+
+    testWidgets('dismissing hides it for the day', (tester) async {
+      await start(tester, nudges: defaultNudges());
+      await tester.tap(find.text('Not today'));
+      await tester.pumpAndSettle();
+      expect(find.text('Read a paper'), findsNothing);
+      expect(
+        (await loggedState()).nudges['read-paper']?.lastDismissed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('a nudge is suggested with its reason', (tester) async {
+      await start(tester, nudges: defaultNudges());
+      await tester.tap(find.text("I'm free"));
+      await tester.pumpAndSettle();
+      for (
+        var i = 0;
+        i < 2 && find.text('not done yet today').evaluate().isEmpty;
+        i++
+      ) {
+        await tester.tap(find.text('Another one'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('not done yet today'), findsOneWidget);
+    });
+
+    testWidgets('the starter nudges are listed in settings', (tester) async {
+      await start(tester, nudges: defaultNudges());
+      await openNudges(tester);
+      expect(find.text('Read a paper'), findsOneWidget);
+      expect(
+        find.text('Weekdays · 09:00–11:00 · 30 min a day'),
+        findsOneWidget,
+      );
+      expect(find.text('Write a blog post'), findsOneWidget);
+      expect(find.text('Sun · 14:00–18:00 · 45 min a week'), findsOneWidget);
+    });
+
+    testWidgets('add, edit and delete a nudge', (tester) async {
+      await start(tester, nudges: defaultNudges());
+      await openNudges(tester);
+      await tester.tap(find.text('Nudge'));
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save');
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Veille');
+      await tester.pump();
+      // No day picked yet.
+      expect(find.text('Pick at least one day.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.tap(find.text('Tue'));
+      await tester.tap(find.text('Over the week'));
+      final minutes = find.widgetWithText(TextField, 'Focus time that counts');
+      await tester.ensureVisible(minutes);
+      await tester.pumpAndSettle();
+      await tester.enterText(minutes, '60');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      final added = (await saved()).nudges.last;
+      expect(added.id, 'veille');
+      expect(added.title, 'Veille');
+      expect(added.categoryId, 'reading');
+      expect(added.schedule.weekdays, {DateTime.tuesday});
+      expect(added.schedule.period, SchedulePeriod.week);
+      expect(added.minMinutes, 60);
+      expect(find.text('Tue · 09:00–11:00 · 1 h a week'), findsOneWidget);
+
+      await tester.tap(find.text('Read a paper'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Title'),
+        'Read one paper',
+      );
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect((await saved()).nudges.first.title, 'Read one paper');
+      expect((await saved()).nudges.first.id, 'read-paper');
+
+      await tester.tap(find.text('Write a blog post'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete nudge'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect((await saved()).nudges.map((n) => n.id), ['read-paper', 'veille']);
+      expect(find.text('Write a blog post'), findsNothing);
+    });
+
+    testWidgets('the editor fits a narrow phone', (tester) async {
+      await start(tester, nudges: defaultNudges(), size: const Size(360, 1400));
+      await openNudges(tester);
+      await tester.tap(find.text('Write a blog post'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit nudge'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:sasa_core/sasa_core.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import 'context.dart';
+import 'notifier.dart';
 import 'timers.dart';
 
 /// Global options passed on to the timers' `ExecStart=`, as absolute paths.
@@ -116,18 +118,25 @@ final class InstallTimersCommand extends Command<int> {
   }
 }
 
-/// `sasa tick`: the 15-minute background job. For now it keeps the brief
+/// `sasa tick`: the 15-minute background job. Sends due nudges as desktop
+/// notifications (once each, logged as `nudge.fired`) and keeps the brief
 /// timer in line with `config.json` (the brief time may have been changed
-/// on another device); due nudges and reports come later.
+/// on another device).
 final class TickCommand extends Command<int> {
   TickCommand(this.s) {
-    argParser.addOption(
-      'unit-dir',
-      help:
-          r'Where the timers are installed. Default: $XDG_CONFIG_HOME/'
-          'systemd/user.',
-      valueHelp: 'path',
-    );
+    argParser
+      ..addOption(
+        'unit-dir',
+        help:
+            r'Where the timers are installed. Default: $XDG_CONFIG_HOME/'
+            'systemd/user.',
+        valueHelp: 'path',
+      )
+      ..addFlag(
+        'nudges',
+        defaultsTo: true,
+        help: 'Send due nudges (--no-nudges only checks the brief timer).',
+      );
   }
 
   final CliServices s;
@@ -137,16 +146,69 @@ final class TickCommand extends Command<int> {
 
   @override
   String get description =>
-      'Run due background work: keep the brief timer in line with '
-      'config.json.';
+      'Run due background work: send due nudges, keep the brief timer in '
+      'line with config.json.';
 
   @override
   Future<int> run() async {
     final ctx = await openFolder(globalResults!, s.env, s.err);
     if (ctx == null) return exitConfig;
     final config = await loadConfig(ctx, s.clock, s.err);
-    if (config == null || zoneOf(config, s.err) == null) return exitConfig;
+    if (config == null) return exitConfig;
+    final zone = zoneOf(config, s.err);
+    if (zone == null) return exitConfig;
 
+    final nudges = argResults!.flag('nudges')
+        ? await _sendNudges(ctx, config, zone)
+        : 0;
+    final timer = await _syncBriefTimer(config);
+    return nudges != 0 ? nudges : timer;
+  }
+
+  /// Posts each nudge due to fire, then logs it as fired; a nudge whose
+  /// notification failed is tried again at the next tick.
+  Future<int> _sendNudges(
+    FolderContext ctx,
+    AppConfig config,
+    tz.Location zone,
+  ) async {
+    final deviceId = ctx.device.deviceId;
+    if (deviceId == null) {
+      // Without a device folder a fire cannot be recorded: sending anyway
+      // would repeat the notification every tick.
+      s.out.writeln(
+        'Nudges: not sent, this machine has no device id (open the Sasa app '
+        'here once).',
+      );
+      return 0;
+    }
+    final log = ctx.folder.eventLog(deviceId: deviceId, clock: s.clock);
+    final state = (await log.load()).state;
+    final due = nudgesToFire(
+      config,
+      state: state,
+      now: s.clock.now(),
+      zone: zone,
+    );
+    if (due.isEmpty) {
+      s.out.writeln('Nudges: none due.');
+      return 0;
+    }
+    for (final c in due) {
+      final (title, body) = nudgeNotification(c);
+      try {
+        await s.notifier.notify(title, body);
+      } on NotifyFailed catch (e) {
+        s.err.writeln('Could not show nudge "$title": ${e.message}.');
+        return exitUnavailable;
+      }
+      await log.append(NudgeFired(nudgeId: c.nudge.id));
+      s.out.writeln('Nudge sent: $title');
+    }
+    return 0;
+  }
+
+  Future<int> _syncBriefTimer(AppConfig config) async {
     final unitDir = argResults!.option('unit-dir') ?? systemdUserUnitDir(s.env);
     final timer = unitDir == null ? null : File('$unitDir/$briefTimer');
     if (timer == null || !timer.existsSync()) {

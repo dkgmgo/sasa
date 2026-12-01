@@ -19,6 +19,7 @@ import 'src/focus/focus_notifier.dart';
 import 'src/focus/focus_screen.dart';
 import 'src/folder_access.dart';
 import 'src/home_shell.dart';
+import 'src/nudges/nudge_controller.dart';
 import 'src/secret_store.dart';
 import 'src/settings_screen.dart';
 import 'src/setup_controller.dart';
@@ -110,6 +111,7 @@ final class AppServices {
     );
     suggest = SuggestController(data: data, today: today, clock: clock);
     focus = FocusController(data: data, clock: clock, notifier: focusNotifier);
+    nudges = NudgeController(data: data, today: today, clock: clock);
     brief = briefNotifier == null
         ? null
         : BriefController(
@@ -133,6 +135,9 @@ final class AppServices {
 
   /// The focus session running on this device.
   late final FocusController focus;
+
+  /// Today's nudges: snooze and dismiss.
+  late final NudgeController nudges;
 
   /// Schedules the morning brief notification (Android; Linux uses the
   /// `sasa` timers). Null when not available.
@@ -296,6 +301,7 @@ class HomeScreen extends StatelessWidget {
     today: services.today,
     suggest: services.suggest,
     focus: services.focus,
+    nudges: services.nudges,
     showToday: services.todayRequests,
     onOpenSetup: () => _openSetup(context),
     onOpenSettings: () => Navigator.of(context).push(

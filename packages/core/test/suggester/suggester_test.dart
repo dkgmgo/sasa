@@ -66,6 +66,7 @@ void main() {
   // Wednesday 11 November 2026, 10:00 in Paris: third day of the week.
   final now = p(2026, 11, 11, 10);
   final base = AppConfig.defaults(clock: FakeClock(now)).copyWith(
+    nudges: const [],
     rules: const [
       MappingRule(
         field: MatchField.list,

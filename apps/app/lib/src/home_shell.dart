@@ -5,6 +5,7 @@ import 'category_editor.dart';
 import 'data_controller.dart';
 import 'focus/focus_controller.dart';
 import 'inbox_screen.dart';
+import 'nudges/nudge_controller.dart';
 import 'project_editor.dart';
 import 'projects_screen.dart';
 import 'rule_editor.dart';
@@ -27,6 +28,7 @@ class HomeShell extends StatefulWidget {
     required this.onOpenSetup,
     required this.suggest,
     required this.focus,
+    this.nudges,
     this.showToday,
   });
 
@@ -34,6 +36,9 @@ class HomeShell extends StatefulWidget {
   final TodayController today;
   final SuggestController suggest;
   final FocusController focus;
+
+  /// Today's nudges, shown on Today.
+  final NudgeController? nudges;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenSetup;
 
@@ -91,6 +96,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget _body() => switch (_tab) {
     HomeTab.today => TodayScreen(
       controller: widget.today,
+      nudges: widget.nudges,
       onOpenInbox: () => _go(HomeTab.inbox),
     ),
     HomeTab.inbox => InboxScreen(today: widget.today, data: widget.data),

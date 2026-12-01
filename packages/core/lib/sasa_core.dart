@@ -37,6 +37,7 @@ export 'src/models/mapping_rule.dart';
 export 'src/models/nudge.dart';
 export 'src/models/project.dart';
 export 'src/models/task_item.dart';
+export 'src/nudges.dart';
 export 'src/projects.dart';
 export 'src/secrets.dart';
 export 'src/sources/calendar_source.dart';
