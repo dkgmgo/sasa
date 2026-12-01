@@ -1,6 +1,6 @@
 name: sasa_cli
 description: "Command-line companion for Sasa, used for background jobs on Linux (brief, tick, suggest, report)."
-version: 0.0.1
+version: 0.1.0
 publish_to: none
 resolution: workspace
 
