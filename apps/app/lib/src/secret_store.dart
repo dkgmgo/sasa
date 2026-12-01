@@ -7,6 +7,12 @@ abstract interface class SecretStore {
 
   /// Saves [account], or removes the stored one when null.
   Future<void> setCalDavAccount(CalDavAccount? account);
+
+  /// The Zotero Web API key, if one was saved.
+  Future<String?> zoteroKey();
+
+  /// Saves [key], or removes the stored one when null.
+  Future<void> setZoteroKey(String? key);
 }
 
 /// [SecretStore] in the platform keystore: Android Keystore-backed storage,
@@ -40,13 +46,31 @@ final class SecureSecretStore implements SecretStore {
       await _storage.write(key: key, value: value);
     }
   }
+
+  @override
+  Future<String?> zoteroKey() async {
+    final k = await _storage.read(key: SecretKeys.zoteroApiKey);
+    return k == null || k.isEmpty ? null : k;
+  }
+
+  @override
+  Future<void> setZoteroKey(String? key) => key == null
+      ? _storage.delete(key: SecretKeys.zoteroApiKey)
+      : _storage.write(key: SecretKeys.zoteroApiKey, value: key);
 }
 
 /// In-memory [SecretStore] for tests.
 final class MemorySecretStore implements SecretStore {
-  MemorySecretStore([this.account]);
+  MemorySecretStore([this.account, this.zotero]);
 
   CalDavAccount? account;
+  String? zotero;
+
+  @override
+  Future<String?> zoteroKey() async => zotero;
+
+  @override
+  Future<void> setZoteroKey(String? key) async => zotero = key;
 
   @override
   Future<CalDavAccount?> calDavAccount() async => account;

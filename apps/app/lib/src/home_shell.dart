@@ -8,6 +8,7 @@ import 'inbox_screen.dart';
 import 'nudges/nudge_controller.dart';
 import 'project_editor.dart';
 import 'projects_screen.dart';
+import 'reading/reading_controller.dart';
 import 'rule_editor.dart';
 import 'rules_screen.dart';
 import 'suggest/suggest_controller.dart';
@@ -31,6 +32,8 @@ class HomeShell extends StatefulWidget {
     this.nudges,
     this.showToday,
     this.onOpenStats,
+    this.reading,
+    this.onOpenReading,
   });
 
   final DataController data;
@@ -48,6 +51,12 @@ class HomeShell extends StatefulWidget {
 
   /// Opens the weekly stats.
   final VoidCallback? onOpenStats;
+
+  /// The reading queue, for the inbox badge.
+  final ReadingController? reading;
+
+  /// Opens the reading queue.
+  final VoidCallback? onOpenReading;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -139,7 +148,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.data, widget.today]),
+    listenable: Listenable.merge([widget.data, widget.today, ?widget.reading]),
     builder: (context, _) {
       final destinations = _destinations(widget.today.inbox?.itemCount ?? 0);
       final wide = MediaQuery.sizeOf(context).width >= 720;
@@ -163,6 +172,16 @@ class _HomeShellState extends State<HomeShell> {
                       await widget.today.refresh();
                     },
             ),
+            if (widget.onOpenReading case final open?)
+              IconButton(
+                tooltip: 'Reading queue',
+                icon: Badge.count(
+                  count: widget.reading?.inbox.length ?? 0,
+                  isLabelVisible: (widget.reading?.inbox.length ?? 0) > 0,
+                  child: const Icon(Icons.menu_book_outlined),
+                ),
+                onPressed: open,
+              ),
             if (widget.onOpenStats case final open?)
               IconButton(
                 tooltip: 'Weekly stats',

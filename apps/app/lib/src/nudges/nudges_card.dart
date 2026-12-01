@@ -37,6 +37,7 @@ class NudgesCard extends StatelessWidget {
       final open = controller.open;
       if (open.isEmpty) return const SizedBox.shrink();
       final until = controller.snoozeUntil;
+      final paper = controller.paperToRead;
       final busy = controller.busy;
       final theme = Theme.of(context);
       return Card(
@@ -55,7 +56,14 @@ class NudgesCard extends StatelessWidget {
                         : Icons.snooze,
                   ),
                   title: Text(c.nudge.title),
-                  subtitle: Text(describeNudgeCheck(c, zone)),
+                  subtitle: Text(
+                    [
+                      if (c.nudge.paperQueue)
+                        if (paper case final p?)
+                          'Next: “${shortTitle(p.title)}”',
+                      describeNudgeCheck(c, zone),
+                    ].join('\n'),
+                  ),
                 ),
                 if (c.isDue)
                   Padding(

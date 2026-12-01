@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/">
+  <title>Example Journal of Networking</title>
+  <updated>2026-12-01T08:00:00Z</updated>
+  <entry>
+    <title type="html">Measuring &lt;i&gt;Everything&lt;/i&gt;</title>
+    <id>https://journal.example.org/articles/42</id>
+    <link rel="alternate" href="https://journal.example.org/articles/42"/>
+    <link rel="related" href="https://journal.example.org/articles/42.pdf"/>
+    <published>2026-11-30T10:00:00Z</published>
+    <author><name>Barbara Liskov</name></author>
+    <author><name>Edsger Dijkstra</name></author>
+    <summary type="html">&lt;p&gt;We measure &lt;b&gt;everything&lt;/b&gt;.&lt;/p&gt;</summary>
+    <prism:doi>10.5555/example.42</prism:doi>
+  </entry>
+  <entry>
+    <title>A page with only a link</title>
+    <id>urn:uuid:1</id>
+    <link href="https://journal.example.org/news/1"/>
+    <updated>2026-11-29T10:00:00+01:00</updated>
+  </entry>
+</feed>

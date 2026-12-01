@@ -16,12 +16,15 @@ dependencies:
   flutter_local_notifications: ^22.3.3
   flutter_secure_storage: ^11.2.0
   http: ^1.6.0
+  path_provider: ^2.1.6
   saf_folder:
     path: ../../packages/saf_folder
   sasa_caldav:
     path: ../../packages/caldav
   sasa_core:
     path: ../../packages/core
+  sasa_research:
+    path: ../../packages/research
   shared_preferences: ^2.5.6
   timezone: ^0.11.2
   workmanager: ^0.10.10

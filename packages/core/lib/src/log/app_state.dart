@@ -1,6 +1,7 @@
 import '../json.dart';
 import '../models/energy.dart';
 import '../models/focus_session.dart';
+import '../models/paper.dart';
 import 'events.dart';
 import 'log_event.dart';
 
@@ -111,46 +112,60 @@ final class NudgeState {
 final class PaperRecord {
   const PaperRecord({
     required this.paperId,
-    required this.title,
+    required this.info,
     required this.source,
     required this.status,
     required this.addedAt,
-    this.doi,
-    this.arxivId,
     this.statusChangedAt,
     this.note,
   });
 
   final String paperId;
-  final String title;
+
+  /// Title, authors, identifiers… as logged when it was added.
+  final PaperInfo info;
   final String source;
-  final String? doi;
-  final String? arxivId;
   final PaperStatus status;
   final DateTime addedAt;
   final DateTime? statusChangedAt;
   final String? note;
 
-  PaperRecord _withStatus(PaperStatusChanged c, DateTime at) => PaperRecord(
+  String get title => info.title;
+  String? get doi => info.doi;
+  String? get arxivId => info.arxivId;
+
+  PaperRecord _with({
+    PaperStatus? status,
+    DateTime? statusChangedAt,
+    String? note,
+    bool clearNote = false,
+  }) => PaperRecord(
     paperId: paperId,
-    title: title,
+    info: info,
     source: source,
-    doi: doi,
-    arxivId: arxivId,
-    status: c.status,
+    status: status ?? this.status,
     addedAt: addedAt,
-    statusChangedAt: at,
-    note: c.note ?? note,
+    statusChangedAt: statusChangedAt ?? this.statusChangedAt,
+    note: clearNote ? null : note ?? this.note,
   );
+
+  PaperRecord _apply(EventPayload p, DateTime at) => switch (p) {
+    PaperStatusChanged() => _with(
+      status: p.status,
+      statusChangedAt: at,
+      note: p.note,
+    ),
+    PaperNoteChanged(:final note) =>
+      note.trim().isEmpty ? _with(clearNote: true) : _with(note: note),
+    _ => this,
+  };
 
   @override
   bool operator ==(Object other) =>
       other is PaperRecord &&
       other.paperId == paperId &&
-      other.title == title &&
+      other.info == info &&
       other.source == source &&
-      other.doi == doi &&
-      other.arxivId == arxivId &&
       other.status == status &&
       other.addedAt == addedAt &&
       other.statusChangedAt == statusChangedAt &&
@@ -159,15 +174,16 @@ final class PaperRecord {
   @override
   int get hashCode => Object.hash(
     paperId,
-    title,
+    info,
     source,
-    doi,
-    arxivId,
     status,
     addedAt,
     statusChangedAt,
     note,
   );
+
+  @override
+  String toString() => 'PaperRecord($paperId, ${status.name})';
 }
 
 /// A deadline on the radar.
@@ -259,6 +275,7 @@ final class AppState {
     required Map<String, NudgeState> nudges,
     required Map<String, DateTime> teachingPrepared,
     required Map<String, PaperRecord> papers,
+    required Set<String> dismissedPapers,
     required Map<String, DeadlineRecord> deadlines,
     required List<EnergyRecord> energy,
     required Map<String, Set<String>> reports,
@@ -271,6 +288,7 @@ final class AppState {
        nudges = Map.unmodifiable(nudges),
        _teachingPrepared = Map.unmodifiable(teachingPrepared),
        papers = Map.unmodifiable(papers),
+       dismissedPapers = Set.unmodifiable(dismissedPapers),
        deadlines = Map.unmodifiable(deadlines),
        energy = List.unmodifiable(energy),
        reports = Map.unmodifiable({
@@ -335,6 +353,10 @@ final class AppState {
   /// Reading queue, by paper id.
   final Map<String, PaperRecord> papers;
 
+  /// Ids of papers turned down in triage or removed from the queue (and
+  /// not added again since).
+  final Set<String> dismissedPapers;
+
   /// Deadlines, by id.
   final Map<String, DeadlineRecord> deadlines;
 
@@ -378,6 +400,7 @@ final class AppState {
       _mapEquals(other.nudges, nudges) &&
       _mapEquals(other._teachingPrepared, _teachingPrepared) &&
       _mapEquals(other.papers, papers) &&
+      _setEquals(other.dismissedPapers, dismissedPapers) &&
       _mapEquals(other.deadlines, deadlines) &&
       listEquals(other.energy, energy) &&
       _mapEquals(other.reports, reports, _setEquals<String>);
@@ -422,6 +445,7 @@ final class _Folder {
   final nudges = <String, NudgeState>{};
   final teaching = <String, DateTime>{};
   final papers = <String, PaperRecord>{};
+  final dismissedPapers = <String>{};
   final deadlines = <String, DeadlineRecord>{};
   final energy = <EnergyRecord>[];
   final reports = <String, Set<String>>{};
@@ -429,7 +453,7 @@ final class _Folder {
   // Changes that arrived (in ts order) before the record they change, e.g.
   // from a device whose clock is behind. Applied, in order, when the record
   // appears, as if they happened then.
-  final pendingPaper = <String, List<PaperStatusChanged>>{};
+  final pendingPaper = <String, List<EventPayload>>{};
   final pendingDeadline = <String, List<DeadlineUpdated>>{};
 
   void apply(LogEvent e, EventPayload p) {
@@ -480,27 +504,27 @@ final class _Folder {
         teaching.putIfAbsent(_teachingKey(p.eventUid, p.eventStart), () => at);
       case PaperAdded():
         if (papers.containsKey(p.paperId)) return;
+        dismissedPapers.remove(p.paperId);
         var record = PaperRecord(
           paperId: p.paperId,
-          title: p.title,
+          info: p.info,
           source: p.source,
-          doi: p.doi,
-          arxivId: p.arxivId,
           status: PaperStatus.toRead,
           addedAt: at,
         );
         for (final c
-            in pendingPaper.remove(p.paperId) ?? const <PaperStatusChanged>[]) {
-          record = record._withStatus(c, at);
+            in pendingPaper.remove(p.paperId) ?? const <EventPayload>[]) {
+          record = record._apply(c, at);
         }
         papers[p.paperId] = record;
-      case PaperStatusChanged():
-        final record = papers[p.paperId];
-        if (record == null) {
-          (pendingPaper[p.paperId] ??= []).add(p);
-        } else {
-          papers[p.paperId] = record._withStatus(p, at);
-        }
+      case PaperStatusChanged(:final paperId):
+        _changePaper(paperId, p, at);
+      case PaperNoteChanged(:final paperId):
+        _changePaper(paperId, p, at);
+      case PaperDismissed():
+        papers.remove(p.paperId);
+        pendingPaper.remove(p.paperId);
+        dismissedPapers.add(p.paperId);
       case DeadlineAdded():
         if (deadlines.containsKey(p.deadlineId)) return;
         var record = DeadlineRecord(
@@ -534,6 +558,15 @@ final class _Folder {
     }
   }
 
+  void _changePaper(String id, EventPayload change, DateTime at) {
+    final record = papers[id];
+    if (record == null) {
+      (pendingPaper[id] ??= []).add(change);
+    } else {
+      papers[id] = record._apply(change, at);
+    }
+  }
+
   NudgeState _nudge(String id) => nudges[id] ?? const NudgeState();
 
   AppState build(int count, DateTime? last) => AppState._(
@@ -548,6 +581,7 @@ final class _Folder {
     nudges: nudges,
     teachingPrepared: teaching,
     papers: papers,
+    dismissedPapers: dismissedPapers,
     deadlines: deadlines,
     energy: energy,
     reports: reports,

@@ -263,4 +263,47 @@ void main() {
       );
     });
   });
+
+  group('reading', () {
+    final base = AppConfig.defaults(
+      clock: FakeClock(DateTime.utc(2026, 12, 1)),
+    );
+
+    test('feeds are added once and removed', () {
+      final a = ConfigEdits.addFeed('https://rss.arxiv.org/rss/cs.NI')(base);
+      expect(a.reading.feeds, ['https://rss.arxiv.org/rss/cs.NI']);
+      expect(
+        ConfigEdits.addFeed('https://rss.arxiv.org/rss/cs.NI')(a).reading,
+        a.reading,
+      );
+      expect(
+        ConfigEdits.removeFeed('https://rss.arxiv.org/rss/cs.NI')(a)
+            .reading
+            .feeds,
+        isEmpty,
+      );
+    });
+
+    test('updateReading keeps the other fields', () {
+      final a = ConfigEdits.addFeed('https://x.org/f')(base);
+      final b = ConfigEdits.updateReading(
+        (r) => r.copyWith(zoteroUserId: '42', zoteroCollection: 'Thesis'),
+      )(a);
+      expect(b.reading.feeds, ['https://x.org/f']);
+      expect(b.reading.zoteroUserId, '42');
+      expect(b.reading.zoteroFilter, const ZoteroFilter.collection('Thesis'));
+      expect(
+        ConfigEdits.updateReading((r) => r.copyWith(clearCollection: true))(b)
+            .reading
+            .zoteroFilter,
+        const ZoteroFilter.tag('to-read'),
+      );
+    });
+
+    test('a nudge draft keeps the paper flag', () {
+      final n = base.nudges.first;
+      expect(n.paperQueue, isTrue);
+      expect(NudgeDraft.of(n).build(n.id), n);
+    });
+  });
 }

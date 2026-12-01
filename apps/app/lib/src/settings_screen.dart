@@ -19,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
     this.brief,
     this.isLinux = false,
     this.onEditSetup,
+    this.onOpenReadingSources,
   });
 
   final SourceController controller;
@@ -37,6 +38,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// Opens the folder and account setup.
   final VoidCallback? onEditSetup;
+
+  /// Opens the Zotero and feed settings.
+  final VoidCallback? onOpenReadingSources;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -111,6 +115,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+                if (widget.onOpenReadingSources case final open?) ...[
+                  const _Header('Reading'),
+                  ListTile(
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: const Text('Reading sources'),
+                    subtitle: Text(
+                      [
+                        if (data.config!.reading.zoteroUserId != null) 'Zotero',
+                        switch (data.config!.reading.feeds.length) {
+                          0 => 'no feeds',
+                          1 => '1 feed',
+                          final n => '$n feeds',
+                        },
+                      ].join(' · '),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: open,
+                  ),
+                ],
                 const _Header('Morning brief'),
                 BriefSettingsSection(
                   data: data,

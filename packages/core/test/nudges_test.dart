@@ -454,6 +454,41 @@ void main() {
       ));
     });
 
+    test('a nudge that takes papers from the queue names the next one', () {
+      final paper = PaperRecord(
+        paperId: 'p',
+        info: PaperInfo(title: 'Attention Is All You Need'),
+        source: paperSourceManual,
+        status: PaperStatus.toRead,
+        addedAt: p(2026, 11, 1),
+      );
+      final named = Nudge(
+        id: 'read',
+        title: 'Read a paper',
+        categoryId: 'reading',
+        schedule: read.schedule,
+        window: read.window,
+        minMinutes: 30,
+        durationMin: 45,
+        paperQueue: true,
+      );
+      final c = check(named, p(2026, 11, 11, 9, 30));
+      expect(nudgeNotification(c, paper: paper), (
+        'Read a paper',
+        'Next: “Attention Is All You Need”. Not done yet today: 30 min would '
+            'do it.',
+      ));
+      expect(
+        nudgeNotification(c).$2,
+        'Not done yet today: 30 min would do it.',
+      );
+      // An unflagged nudge ignores the paper.
+      expect(
+        nudgeNotification(check(read, p(2026, 11, 11, 9, 30)), paper: paper).$2,
+        'Not done yet today: 30 min would do it.',
+      );
+    });
+
     test('describeNudge', () {
       expect(describeNudge(read), 'Weekdays · 09:00–11:00 · 30 min a day');
       expect(describeNudge(blog), 'Sun · 14:00–18:00 · 45 min a week');

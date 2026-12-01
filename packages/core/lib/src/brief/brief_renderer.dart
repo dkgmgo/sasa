@@ -4,10 +4,12 @@ import '../clock.dart';
 import '../config/app_config.dart';
 import '../display.dart';
 import '../greeting.dart';
+import '../log/app_state.dart';
 import '../models/cal_event.dart';
 import '../models/free_block.dart';
 import '../models/nudge.dart';
 import '../models/task_item.dart';
+import '../reading/reading_queue.dart';
 import '../time_zones.dart';
 import '../today.dart';
 
@@ -39,6 +41,9 @@ final class Brief {
   String toString() => text;
 }
 
+/// Longest paper title in the brief's nudge line.
+const int briefPaperTitleMax = 40;
+
 /// Renders the morning brief from the day's events, tasks and nudges.
 ///
 /// The brief describes the local day of the instant it is rendered for and
@@ -54,7 +59,8 @@ final class BriefRenderer {
   /// [events] and [tasks] may cover more than that day. With [eventsLoaded]
   /// false, the brief says the calendar is unavailable instead of showing
   /// a falsely free day. [suggestFor] names an activity for a free block;
-  /// nudges for which [nudgeSatisfied] is true are left out.
+  /// nudges for which [nudgeSatisfied] is true are left out. A nudge that
+  /// takes papers from the queue names [nextPaper].
   Brief render({
     required AppConfig config,
     required Iterable<CalEvent> events,
@@ -64,6 +70,7 @@ final class BriefRenderer {
     DateTime? at,
     BriefSuggestion? suggestFor,
     bool Function(Nudge nudge)? nudgeSatisfied,
+    PaperRecord? nextPaper,
   }) {
     final now = utcInstant(at ?? clock.now());
     final view = buildToday(
@@ -101,7 +108,7 @@ final class BriefRenderer {
 
     final footer = [
       if (_dueText(view.dueTasks, now, zone) case final due?) 'Due: $due',
-      if (_nudgesText(config.nudges, date.weekday, nudgeSatisfied)
+      if (_nudgesText(config.nudges, date.weekday, nudgeSatisfied, nextPaper)
           case final nudges?)
         'Nudges: $nudges',
     ];
@@ -183,12 +190,15 @@ String? _nudgesText(
   List<Nudge> nudges,
   int weekday,
   bool Function(Nudge)? satisfied,
+  PaperRecord? paper,
 ) {
   final open = [
     for (final n in nudges)
       if (n.schedule.weekdays.contains(weekday) &&
           !(satisfied?.call(n) ?? false))
-        n.title,
+        n.paperQueue && paper != null
+            ? '${n.title} (“${shortTitle(paper.title, max: briefPaperTitleMax)}”)'
+            : n.title,
   ];
   return open.isEmpty ? null : open.join(', ');
 }

@@ -41,6 +41,10 @@ final class NudgeController extends ChangeNotifier {
     ];
   }
 
+  /// The paper nudges that take from the reading queue name.
+  PaperRecord? get paperToRead =>
+      nextPaper(data.snapshot?.state ?? AppState.empty);
+
   /// Where a snooze now would end: the next free block today, or an hour
   /// later when free until the end of the day (see [snoozeTarget]). Null
   /// when the calendar did not load or no free time is left.

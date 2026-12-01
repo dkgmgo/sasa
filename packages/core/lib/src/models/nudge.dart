@@ -65,6 +65,7 @@ final class Nudge {
     required this.window,
     required this.minMinutes,
     required this.durationMin,
+    this.paperQueue = false,
   });
 
   factory Nudge.fromJson(Json json) => Nudge(
@@ -75,6 +76,7 @@ final class Nudge {
     window: TimeWindow.fromJson(json.reqObject('window')),
     minMinutes: json.req<int>('minMinutes'),
     durationMin: json.req<int>('durationMin'),
+    paperQueue: json.opt<bool>('paperQueue') ?? false,
   );
 
   final String id;
@@ -91,6 +93,10 @@ final class Nudge {
   /// Suggested session length when offered as a candidate.
   final int durationMin;
 
+  /// Names the next paper of the reading queue in its suggestion,
+  /// notification and brief line.
+  final bool paperQueue;
+
   Json toJson() => {
     'id': id,
     'title': title,
@@ -99,6 +105,7 @@ final class Nudge {
     'window': window.toJson(),
     'minMinutes': minMinutes,
     'durationMin': durationMin,
+    if (paperQueue) 'paperQueue': true,
   };
 
   @override
@@ -110,7 +117,8 @@ final class Nudge {
       other.schedule == schedule &&
       other.window == window &&
       other.minMinutes == minMinutes &&
-      other.durationMin == durationMin;
+      other.durationMin == durationMin &&
+      other.paperQueue == paperQueue;
 
   @override
   int get hashCode => Object.hash(
@@ -121,6 +129,7 @@ final class Nudge {
     window,
     minMinutes,
     durationMin,
+    paperQueue,
   );
 
   @override

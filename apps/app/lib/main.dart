@@ -20,6 +20,10 @@ import 'src/focus/focus_screen.dart';
 import 'src/folder_access.dart';
 import 'src/home_shell.dart';
 import 'src/nudges/nudge_controller.dart';
+import 'src/reading/reading_cache.dart';
+import 'src/reading/reading_controller.dart';
+import 'src/reading/reading_screen.dart';
+import 'src/reading/reading_settings_screen.dart';
 import 'src/secret_store.dart';
 import 'src/settings_screen.dart';
 import 'src/setup_controller.dart';
@@ -73,6 +77,7 @@ Future<void> main() async {
     zone: zone,
     briefNotifier: notifier,
     focusNotifier: focusNotifier,
+    readingCache: FileReadingCacheStore(),
   );
   await notifier?.init(
     onOpenToday: services.openToday,
@@ -97,6 +102,7 @@ final class AppServices {
     ThemeMode? themeMode,
     BriefNotifier? briefNotifier,
     FocusNotifier focusNotifier = const NoFocusNotifier(),
+    ReadingCacheStore? readingCache,
   }) : theme = ThemeController(settings, initial: themeMode),
        data = DataController(settings: settings, access: access, clock: clock),
        sources = SourceController(
@@ -115,6 +121,14 @@ final class AppServices {
     suggest = SuggestController(data: data, today: today, clock: clock);
     focus = FocusController(data: data, clock: clock, notifier: focusNotifier);
     nudges = NudgeController(data: data, today: today, clock: clock);
+    reading = ReadingController(
+      data: data,
+      secrets: secrets,
+      settings: settings,
+      clock: clock,
+      cache: readingCache ?? MemoryReadingCacheStore(),
+      localZoteroAvailable: platform == SourcePlatform.linux,
+    );
     stats = StatsController(
       data: data,
       sources: sources,
@@ -147,6 +161,9 @@ final class AppServices {
 
   /// Today's nudges: snooze and dismiss.
   late final NudgeController nudges;
+
+  /// The reading queue, its inbox and their syncs.
+  late final ReadingController reading;
 
   /// The week shown on the Stats screen.
   late final StatsController stats;
@@ -194,9 +211,16 @@ final class AppServices {
       );
   }
 
+  /// Shows the reading queue.
+  void openReading() => navigatorKey.currentState?.push(
+    MaterialPageRoute<void>(builder: (_) => ReadingScreen(controller: reading)),
+  );
+
   /// The app came back to the foreground.
   Future<void> resumed() async {
-    if (data.isOpen) await brief?.refresh();
+    if (!data.isOpen) return;
+    unawaited(reading.refresh());
+    await brief?.refresh();
   }
 
   /// This device's choice of light, dark or system theme.
@@ -221,6 +245,8 @@ final class AppServices {
     if (opened) {
       await sources.refresh();
       unawaited(_startBrief());
+      // Zotero and feeds, when due: the queue names the next paper.
+      unawaited(reading.refresh());
     }
     return opened;
   }
@@ -330,6 +356,8 @@ class HomeScreen extends StatelessWidget {
     nudges: services.nudges,
     showToday: services.todayRequests,
     onOpenStats: services.openStats,
+    reading: services.reading,
+    onOpenReading: services.openReading,
     onOpenSetup: () => _openSetup(context),
     onOpenSettings: () => Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -338,6 +366,8 @@ class HomeScreen extends StatelessWidget {
           data: services.data,
           theme: services.theme,
           brief: services.brief,
+          onOpenReadingSources: () =>
+              openReadingSettings(context, services.reading),
           isLinux: services.platform == SourcePlatform.linux,
           onEditSetup: () => _openSetup(context),
         ),

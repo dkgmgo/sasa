@@ -17,8 +17,9 @@ Future<List<String>> sendDueNudges({
 }) async {
   final sent = <String>[];
   final due = nudgesToFire(config, state: state, now: clock.now(), zone: zone);
+  final paper = nextPaper(state);
   for (final c in due) {
-    final (title, body) = nudgeNotification(c);
+    final (title, body) = nudgeNotification(c, paper: paper);
     try {
       await notifier.show(nudgeId: c.nudge.id, title: title, body: body);
     } on Exception catch (e) {

@@ -18,6 +18,7 @@ final class Activity {
     this.refId,
     this.minChunkMin,
     this.projectId,
+    this.paperId,
   }) : due = due == null ? null : utcInstant(due);
 
   factory Activity.fromJson(Json json) => Activity(
@@ -31,6 +32,7 @@ final class Activity {
     refId: json.opt<String>('refId'),
     minChunkMin: json.opt<int>('minChunkMin'),
     projectId: json.opt<String>('projectId'),
+    paperId: json.opt<String>('paperId'),
   );
 
   final String id;
@@ -51,6 +53,10 @@ final class Activity {
   /// Project of the underlying task; null: none.
   final String? projectId;
 
+  /// The queued paper it is about (a "read a paper" nudge or template that
+  /// names one); null: none.
+  final String? paperId;
+
   Json toJson() => {
     'id': id,
     'title': title,
@@ -62,6 +68,7 @@ final class Activity {
     if (refId != null) 'refId': refId,
     if (minChunkMin != null) 'minChunkMin': minChunkMin,
     if (projectId != null) 'projectId': projectId,
+    if (paperId != null) 'paperId': paperId,
   };
 
   @override
@@ -76,7 +83,8 @@ final class Activity {
       other.due == due &&
       other.refId == refId &&
       other.minChunkMin == minChunkMin &&
-      other.projectId == projectId;
+      other.projectId == projectId &&
+      other.paperId == paperId;
 
   @override
   int get hashCode => Object.hash(
@@ -90,6 +98,7 @@ final class Activity {
     refId,
     minChunkMin,
     projectId,
+    paperId,
   );
 
   @override

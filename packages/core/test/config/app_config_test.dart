@@ -33,7 +33,7 @@ void main() {
     test('updatedAt comes from the clock, version is current', () {
       expect(config.updatedAt, DateTime.utc(2026, 11, 8, 12));
       expect(config.version, AppConfig.currentVersion);
-      expect(AppConfig.currentVersion, 2);
+      expect(AppConfig.currentVersion, 3);
     });
 
     test('free-block settings, time zone and weights', () {
@@ -77,6 +77,60 @@ void main() {
     });
   });
 
+  group('reading settings', () {
+    test('defaults: tag "to-read", no feeds, no Zotero user', () {
+      final r = config.reading;
+      expect(r.zoteroUserId, isNull);
+      expect(r.zoteroTag, 'to-read');
+      expect(r.zoteroCollection, isNull);
+      expect(r.feeds, isEmpty);
+      expect(r.zoteroFilter, const ZoteroFilter.tag('to-read'));
+    });
+
+    test('a collection wins over the tag', () {
+      final r = ReadingSettings(zoteroTag: 'x', zoteroCollection: 'Thesis');
+      expect(r.zoteroFilter, const ZoteroFilter.collection('Thesis'));
+      expect(
+        ReadingSettings(zoteroTag: ' ', zoteroCollection: '').zoteroFilter,
+        isNull,
+      );
+    });
+
+    test('round trip', () {
+      final r = ReadingSettings(
+        zoteroUserId: '475425',
+        zoteroTag: 'lire',
+        zoteroCollection: 'Thesis',
+        feeds: const ['https://rss.arxiv.org/rss/cs.NI'],
+      );
+      expect(ReadingSettings.fromJson(r.toJson()), r);
+      final c = config.copyWith(reading: r);
+      expect(AppConfig.fromJson(encodeDecode(c)).reading, r);
+    });
+
+    test('feed entries: an arXiv category becomes its RSS address', () {
+      expect(feedUrlFor('cs.NI'), 'https://rss.arxiv.org/rss/cs.NI');
+      expect(
+        feedUrlFor(' cs.NI+cs.DC '),
+        'https://rss.arxiv.org/rss/cs.NI+cs.DC',
+      );
+      expect(feedUrlFor('math'), 'https://rss.arxiv.org/rss/math');
+      expect(feedUrlFor('hep-th'), 'https://rss.arxiv.org/rss/hep-th');
+      expect(
+        feedUrlFor('https://example.org/feed.xml'),
+        'https://example.org/feed.xml',
+      );
+      expect(feedUrlFor('not a feed'), isNull);
+      expect(feedUrlFor('ftp://x.org/f'), isNull);
+      expect(feedUrlFor(''), isNull);
+    });
+
+    test('feed labels', () {
+      expect(feedLabel('https://rss.arxiv.org/rss/cs.NI'), 'arXiv cs.NI');
+      expect(feedLabel('https://example.org/feed.xml'), 'example.org');
+    });
+  });
+
   group('JSON', () {
     final full = config.copyWith(
       rules: const [
@@ -111,7 +165,7 @@ void main() {
 
     test('carries version and UTC updatedAt', () {
       final json = config.toJson();
-      expect(json['version'], 2);
+      expect(json['version'], 3);
       expect(json['updatedAt'], '2026-11-08T12:00:00.000Z');
     });
 
@@ -158,13 +212,13 @@ void main() {
     });
 
     test('newer version is refused', () {
-      final json = encodeDecode(config)..['version'] = 3;
+      final json = encodeDecode(config)..['version'] = 4;
       expect(
         () => AppConfig.fromJson(json),
         throwsA(
           isA<UnsupportedConfigVersion>()
-              .having((e) => e.found, 'found', 3)
-              .having((e) => e.supported, 'supported', 2),
+              .having((e) => e.found, 'found', 4)
+              .having((e) => e.supported, 'supported', 3),
         ),
       );
     });
@@ -206,7 +260,7 @@ void main() {
           v1(config.copyWith(nudges: const [])),
         );
         expect(migrated.nudges, defaultNudges());
-        expect(migrated.toJson()['version'], 2);
+        expect(migrated.toJson()['version'], 3);
       });
 
       test('only those whose category still exists', () {
@@ -225,6 +279,43 @@ void main() {
       test('existing nudges are kept as they are', () {
         final mine = config.copyWith(nudges: [config.nudges.last]);
         expect(AppConfig.fromJson(v1(mine)).nudges, [config.nudges.last]);
+      });
+    });
+
+    group('version 2', () {
+      Map<String, Object?> v2(AppConfig c) {
+        final json = encodeDecode(c)..['version'] = 2;
+        json.remove('reading');
+        for (final key in ['nudges', 'templates']) {
+          for (final e in json[key]! as List<Object?>) {
+            (e! as Map<String, Object?>).remove('paperQueue');
+          }
+        }
+        return json;
+      }
+
+      test('the starter "read a paper" nudge and template name a paper', () {
+        final migrated = AppConfig.fromJson(v2(config));
+        expect(
+          {for (final n in migrated.nudges) n.id: n.paperQueue},
+          {'read-paper': true, 'write-blog': false},
+        );
+        expect(
+          {for (final t in migrated.templates) t.id: t.paperQueue},
+          {
+            'deep-research': false,
+            'read-paper': true,
+            'news': false,
+            'blog': false,
+          },
+        );
+        expect(migrated.reading, ReadingSettings.defaults());
+        expect(migrated.toJson()['version'], 3);
+      });
+
+      test('a file without templates still gets the default ones', () {
+        final json = v2(config)..remove('templates');
+        expect(AppConfig.fromJson(json).templates, defaultTemplates());
       });
     });
 

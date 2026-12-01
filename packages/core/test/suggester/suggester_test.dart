@@ -441,6 +441,146 @@ void main() {
     });
   });
 
+  group('papers', () {
+    final readNudge = defaultNudges().first;
+    final config = base.copyWith(nudges: [readNudge]);
+    final early = now.subtract(const Duration(days: 3));
+    final queue = [
+      ev(
+        early,
+        const PaperAdded(
+          paperId: 'arxiv:2411.00001',
+          title: 'Random Access with Delayed Feedback: Stability, Delay, and Age of Information',
+          source: paperSourceFeed,
+          arxivId: '2411.00001',
+        ),
+      ),
+      ev(
+        early.add(const Duration(hours: 1)),
+        const PaperAdded(
+          paperId: 'doi:10.1145/x',
+          title: 'Second',
+          source: paperSourceManual,
+          doi: '10.1145/x',
+        ),
+      ),
+    ];
+
+    test('the flagged nudge and template name the next paper', () {
+      final c = ctx(config: config, events: queue);
+      final nudge = nudgeCandidates(c).single;
+      expect(
+        nudge.title,
+        'Read “Random Access with Delayed Feedback: Stability, Delay, and…”',
+      );
+      expect(nudge.paperId, 'arxiv:2411.00001');
+      expect(nudge.refId, readNudge.id);
+      final templates = templateCandidates(config, state: c.state);
+      final read = templates.singleWhere((a) => a.refId == 'read-paper');
+      expect(read.paperId, 'arxiv:2411.00001');
+      expect(read.title, startsWith('Read “Random Access'));
+      expect(templates.where((a) => a.paperId != null).map((a) => a.refId), [
+        'read-paper',
+      ]);
+    });
+
+    test('a paper being read comes first', () {
+      final c = ctx(
+        config: config,
+        events: [
+          ...queue,
+          ev(
+            now.subtract(const Duration(hours: 2)),
+            const PaperStatusChanged(
+              paperId: 'doi:10.1145/x',
+              status: PaperStatus.reading,
+            ),
+          ),
+        ],
+      );
+      expect(nudgeCandidates(c).single.title, 'Read “Second”');
+    });
+
+    test('without a queue they keep their own title', () {
+      final c = ctx(config: config);
+      expect(nudgeCandidates(c).single.title, 'Read a paper');
+      expect(nudgeCandidates(c).single.paperId, isNull);
+      expect(
+        templateCandidates(
+          config,
+          state: c.state,
+        ).singleWhere((a) => a.refId == 'read-paper').title,
+        'Read next paper from queue',
+      );
+    });
+
+    test('unflagged nudges never name a paper', () {
+      final plain = Nudge(
+        id: 'n',
+        title: 'Read anything',
+        categoryId: 'reading',
+        schedule: readNudge.schedule,
+        window: readNudge.window,
+        minMinutes: 30,
+        durationMin: 30,
+      );
+      final c = ctx(
+        config: base.copyWith(nudges: [plain]),
+        events: queue,
+      );
+      expect(nudgeCandidates(c).single.title, 'Read anything');
+    });
+
+    test('a why chip says where the paper stands', () {
+      final r = suggest(
+        tasks: const [],
+        context: ctx(config: config, events: queue, freeMin: 45),
+      );
+      final named = r.ranked.firstWhere(
+        (s) => s.activity.id == 'nudge:read-paper',
+      );
+      expect(named.reasons.take(2).map((x) => x.text), [
+        'not done yet today',
+        'next of 2 in your queue',
+      ]);
+      final reading = suggest(
+        tasks: const [],
+        context: ctx(
+          config: config,
+          freeMin: 45,
+          events: [
+            queue.first,
+            ev(
+              early,
+              const PaperStatusChanged(
+                paperId: 'arxiv:2411.00001',
+                status: PaperStatus.reading,
+              ),
+            ),
+          ],
+        ),
+      ).ranked.firstWhere((s) => s.activity.id == 'nudge:read-paper');
+      expect(
+        reading.reasons.map((x) => x.text),
+        contains('started, not finished'),
+      );
+      final only = suggest(
+        tasks: const [],
+        context: ctx(config: config, freeMin: 45, events: [queue.last]),
+      ).ranked.firstWhere((s) => s.activity.id == 'nudge:read-paper');
+      expect(
+        only.reasons.map((x) => x.text),
+        contains('only paper in your queue'),
+      );
+      expect(
+        only.reasons
+            .firstWhere((x) => x.text == 'only paper in your queue')
+            .kind,
+        ReasonKind.paper,
+      );
+    });
+  });
+
   group('hard filters', () {
     Activity act(
       String id, {

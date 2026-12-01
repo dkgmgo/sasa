@@ -1,0 +1,22 @@
+[
+  {
+    "key": "CCCC3333",
+    "data": {
+      "key": "CCCC3333",
+      "itemType": "report",
+      "title": "A technical report",
+      "creators": [],
+      "date": "",
+      "extra": "Type: article\nDOI: 10.5555/report.7\narXiv: 2101.00001",
+      "tags": [{"tag": "to-read"}]
+    }
+  },
+  {
+    "key": "DDDD4444",
+    "data": {"key": "DDDD4444", "itemType": "note", "note": "<p>a note</p>"}
+  },
+  {
+    "key": "EEEE5555",
+    "data": {"key": "EEEE5555", "itemType": "journalArticle", "title": ""}
+  }
+]

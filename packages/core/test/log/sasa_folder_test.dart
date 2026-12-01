@@ -27,7 +27,7 @@ void main() {
       final c = AppConfig.defaults(clock: clock);
       await sasa.saveConfig(c);
       expect(await sasa.loadConfig(), c);
-      expect(folder.files['Sasa/config.json'], contains('\n  "version": 2'));
+      expect(folder.files['Sasa/config.json'], contains('\n  "version": 3'));
     });
 
     test('loadOrCreateConfig writes defaults on first run only', () async {

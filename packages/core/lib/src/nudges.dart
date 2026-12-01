@@ -17,6 +17,7 @@ import 'log/app_state.dart';
 import 'models/free_block.dart';
 import 'models/local_time.dart';
 import 'models/nudge.dart';
+import 'reading/reading_queue.dart';
 import 'time_zones.dart';
 
 /// How long after the end of the snooze a missed reminder may still be
@@ -301,12 +302,18 @@ String describeNudgeCheck(NudgeCheck c, tz.Location zone) {
 
 /// Title and body of [c]'s notification, e.g. `Read a paper` /
 /// `Not done yet today: 30 min would do it.`
-(String, String) nudgeNotification(NudgeCheck c) {
+///
+/// A nudge that takes papers from the queue names [paper] (the next one)
+/// first: `Next: “Attention Is All You Need”. Not done yet today: …`.
+(String, String) nudgeNotification(NudgeCheck c, {PaperRecord? paper}) {
   final n = c.nudge;
   final period = nudgePeriodText(n);
-  final body = c.doneMin == 0
+  final next = n.paperQueue && paper != null
+      ? 'Next: “${shortTitle(paper.title)}”. '
+      : '';
+  final progress = c.doneMin == 0
       ? 'Not done yet $period: ${formatMinutes(n.minMinutes)} would do it.'
       : '${formatMinutes(c.doneMin)} so far $period: '
             '${formatMinutes(c.leftMin)} more would do it.';
-  return (n.title, body);
+  return (n.title, '$next$progress');
 }

@@ -12,6 +12,7 @@ final class ActivityTemplate {
     this.energy,
     this.minChunkMin,
     this.maxPerDay,
+    this.paperQueue = false,
   });
 
   factory ActivityTemplate.fromJson(Json json) {
@@ -31,6 +32,7 @@ final class ActivityTemplate {
       energy: json.optEnum('energy', Energy.values),
       minChunkMin: positive('minChunkMin'),
       maxPerDay: positive('maxPerDay', zeroOk: true),
+      paperQueue: json.opt<bool>('paperQueue') ?? false,
     );
   }
 
@@ -50,6 +52,9 @@ final class ActivityTemplate {
   /// is no longer suggested ("news ≤ 1×/day"); null: no cap.
   final int? maxPerDay;
 
+  /// Names the next paper of the reading queue in its suggestion.
+  final bool paperQueue;
+
   Json toJson() => {
     'id': id,
     'title': title,
@@ -58,6 +63,7 @@ final class ActivityTemplate {
     if (energy != null) 'energy': energy!.name,
     if (minChunkMin != null) 'minChunkMin': minChunkMin,
     if (maxPerDay != null) 'maxPerDay': maxPerDay,
+    if (paperQueue) 'paperQueue': true,
   };
 
   @override
@@ -69,7 +75,8 @@ final class ActivityTemplate {
       other.durationMin == durationMin &&
       other.energy == energy &&
       other.minChunkMin == minChunkMin &&
-      other.maxPerDay == maxPerDay;
+      other.maxPerDay == maxPerDay &&
+      other.paperQueue == paperQueue;
 
   @override
   int get hashCode => Object.hash(
@@ -80,6 +87,7 @@ final class ActivityTemplate {
     energy,
     minChunkMin,
     maxPerDay,
+    paperQueue,
   );
 
   @override

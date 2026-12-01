@@ -83,6 +83,40 @@ void main() {
     expect(() => f.start(suggestion), throwsStateError);
   });
 
+  test('a session on a queued paper marks it as being read', () async {
+    final data = await openData();
+    await data.log!.append(
+      const PaperAdded(
+        paperId: 'arxiv:1706.03762',
+        title: 'Attention Is All You Need',
+        source: paperSourceFeed,
+      ),
+    );
+    await data.reload();
+    final reading = Suggestion(
+      candidate: Candidate(
+        Activity(
+          id: 'nudge:read-paper',
+          title: 'Read “Attention Is All You Need”',
+          categoryId: 'reading',
+          durationMin: 45,
+          energy: Energy.medium,
+          source: ActivitySource.nudge,
+          refId: 'read-paper',
+          paperId: 'arxiv:1706.03762',
+        ),
+        defaultCategories().first,
+        45,
+      ),
+      score: suggestion.score,
+      reasons: const [],
+      minutesThisWeek: 0,
+    );
+    await FocusController(data: data, clock: clock).start(reading);
+    final paper = (await logged(data)).papers['arxiv:1706.03762']!;
+    expect(paper.status, PaperStatus.reading);
+  });
+
   test('just 10 min, extend, then done with a note', () async {
     final data = await openData();
     final f = FocusController(data: data, clock: clock, notifier: notifier);

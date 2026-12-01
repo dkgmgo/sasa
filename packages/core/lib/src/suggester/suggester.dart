@@ -13,6 +13,7 @@ import '../config/app_config.dart';
 import '../config/suggester_weights.dart';
 import '../display.dart';
 import '../log/app_state.dart';
+import '../log/events.dart';
 import '../models/activity.dart';
 import '../models/category.dart';
 import '../models/energy.dart';
@@ -23,6 +24,7 @@ import '../models/project.dart';
 import '../models/task_item.dart';
 import '../nudges.dart';
 import '../projects.dart';
+import '../reading/reading_queue.dart';
 import '../time_zones.dart';
 
 /// Minutes before or after a preferred window that still count as "near"
@@ -102,6 +104,12 @@ final class SuggestContext {
       )
       .length;
 
+  /// The paper a "read a paper" nudge or template names, if any.
+  late final PaperRecord? paperToRead = nextPaper(state);
+
+  /// Papers in the queue (being read or to read).
+  late final int queueLength = readingQueue(state).length;
+
   /// Skips of [activityId] within [skipMemory] before [now].
   int recentSkips(String activityId) =>
       state.skipsOf(activityId, since: now.subtract(skipMemory));
@@ -144,21 +152,32 @@ List<Activity> taskCandidates(Iterable<TaskItem> tasks, AppConfig config) {
   ];
 }
 
-/// The configured templates whose category still exists.
-List<Activity> templateCandidates(AppConfig config) => [
-  for (final t in config.templates)
-    if (config.categoryById(t.categoryId) case final c?)
-      Activity(
-        id: 'template:${t.id}',
-        title: t.title,
-        categoryId: t.categoryId,
-        durationMin: t.durationMin,
-        energy: t.energy ?? c.defaultEnergy,
-        source: ActivitySource.template,
-        refId: t.id,
-        minChunkMin: t.minChunkMin,
-      ),
-];
+/// The title of an activity that names [paper]: `Read “<short title>”`.
+String paperActivityTitle(PaperRecord paper) =>
+    'Read “${shortTitle(paper.title)}”';
+
+/// The configured templates whose category still exists. A template that
+/// takes papers from the queue names the next one in [state], if any.
+List<Activity> templateCandidates(AppConfig config, {AppState? state}) {
+  final paper = state == null ? null : nextPaper(state);
+  return [
+    for (final t in config.templates)
+      if (config.categoryById(t.categoryId) case final c?)
+        Activity(
+          id: 'template:${t.id}',
+          title: t.paperQueue && paper != null
+              ? paperActivityTitle(paper)
+              : t.title,
+          categoryId: t.categoryId,
+          durationMin: t.durationMin,
+          energy: t.energy ?? c.defaultEnergy,
+          source: ActivitySource.template,
+          refId: t.id,
+          minChunkMin: t.minChunkMin,
+          paperId: t.paperQueue ? paper?.paperId : null,
+        ),
+  ];
+}
 
 /// Nudges that are due and not satisfied yet, as activities.
 ///
@@ -171,15 +190,17 @@ List<Activity> nudgeCandidates(SuggestContext ctx) {
   for (final n in ctx.config.nudges) {
     final category = ctx.config.categoryById(n.categoryId);
     if (category == null || !isNudgeDue(n, ctx)) continue;
+    final paper = n.paperQueue ? ctx.paperToRead : null;
     out.add(
       Activity(
         id: 'nudge:${n.id}',
-        title: n.title,
+        title: paper == null ? n.title : paperActivityTitle(paper),
         categoryId: n.categoryId,
         durationMin: n.durationMin,
         energy: category.defaultEnergy,
         source: ActivitySource.nudge,
         refId: n.id,
+        paperId: paper?.paperId,
       ),
     );
   }
@@ -194,7 +215,7 @@ bool isNudgeDue(Nudge nudge, SuggestContext ctx) =>
 List<Activity> allCandidates(Iterable<TaskItem> tasks, SuggestContext ctx) => [
   ...taskCandidates(tasks, ctx.config),
   ...nudgeCandidates(ctx),
-  ...templateCandidates(ctx.config),
+  ...templateCandidates(ctx.config, state: ctx.state),
 ];
 
 // ---- Hard filters ----
@@ -475,6 +496,7 @@ ScoreBreakdown scoreCandidate(Candidate c, SuggestContext ctx) {
 /// What a [Reason] chip is about.
 enum ReasonKind {
   nudge,
+  paper,
   project,
   due,
   neglect,
@@ -573,6 +595,7 @@ List<Reason> explain(Candidate c, ScoreBreakdown score, SuggestContext ctx) {
 
   return [
     if (a.source == ActivitySource.nudge) _nudgeReason(a, ctx),
+    ?_paperReason(a, ctx),
     if (c.project case final p?) _projectReason(p, c.gate),
     for (final (_, (_, r)) in indexed) r,
     if (score.skips > 0)
@@ -590,6 +613,20 @@ Reason _nudgeReason(Activity a, SuggestContext ctx) {
     period == SchedulePeriod.week
         ? 'not done yet this week'
         : 'not done yet today',
+  );
+}
+
+Reason? _paperReason(Activity a, SuggestContext ctx) {
+  final paper = a.paperId == null ? null : ctx.state.papers[a.paperId];
+  if (paper == null) return null;
+  final n = ctx.queueLength;
+  return Reason(
+    ReasonKind.paper,
+    paper.status == PaperStatus.reading
+        ? 'started, not finished'
+        : n <= 1
+        ? 'only paper in your queue'
+        : 'next of $n in your queue',
   );
 }
 

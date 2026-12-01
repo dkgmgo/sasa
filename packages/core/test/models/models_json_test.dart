@@ -224,8 +224,10 @@ void main() {
         due: DateTime.utc(2026, 11, 12),
         refId: 't1',
         minChunkMin: 20,
+        paperId: 'arxiv:2411.00001',
       );
       expect(roundTrip(b.toJson(), Activity.fromJson), b);
+      expect(a.toJson().containsKey('paperId'), isFalse);
       expect(a.toJson().containsKey('minChunkMin'), isFalse);
     });
   });
@@ -240,6 +242,7 @@ void main() {
         energy: Energy.low,
         minChunkMin: 10,
         maxPerDay: 1,
+        paperQueue: true,
       );
       expect(roundTrip(full.toJson(), ActivityTemplate.fromJson), full);
       const plain = ActivityTemplate(
@@ -288,6 +291,11 @@ void main() {
         durationMin: 45,
       );
       expect(roundTrip(n.toJson(), Nudge.fromJson), n);
+      expect(n.toJson().containsKey('paperQueue'), isFalse);
+      final named = Nudge.fromJson({...n.toJson(), 'paperQueue': true});
+      expect(named.paperQueue, isTrue);
+      expect(roundTrip(named.toJson(), Nudge.fromJson), named);
+      expect(named == n, isFalse);
       expect(n.toJson()['schedule'], {
         'weekdays': [1, 2, 3, 4, 5],
         'period': 'day',

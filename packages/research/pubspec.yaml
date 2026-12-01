@@ -1,11 +1,17 @@
 name: sasa_research
-description: "Pure-Dart clients for research sources used by Sasa (Zotero, arXiv/RSS, OpenAlex)."
+description: "Pure-Dart clients for research sources used by Sasa (Zotero, arXiv/RSS, DOI lookups)."
 version: 0.0.1
 publish_to: none
 resolution: workspace
 
 environment:
   sdk: ^3.13.0
+
+dependencies:
+  http: ^1.6.0
+  sasa_core:
+    path: ../core
+  xml: ^7.1.0
 
 dev_dependencies:
   test: ^1.26.0

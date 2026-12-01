@@ -1,0 +1,43 @@
+[
+  {
+    "key": "AAAA1111",
+    "version": 3663,
+    "library": {"type": "user", "id": 12345, "name": "example"},
+    "meta": {"creatorSummary": "Izhikevich et al.", "numChildren": 1},
+    "data": {
+      "key": "AAAA1111",
+      "version": 3663,
+      "itemType": "conferencePaper",
+      "title": "Predicting IPv4 services across all ports",
+      "creators": [
+        {"creatorType": "author", "firstName": "Liz", "lastName": "Izhikevich"},
+        {"creatorType": "author", "firstName": "Renata", "lastName": "Teixeira"},
+        {"creatorType": "editor", "firstName": "Ed", "lastName": "Itor"}
+      ],
+      "abstractNote": "We predict services.",
+      "date": "2022-08-22",
+      "proceedingsTitle": "Proceedings of the ACM SIGCOMM 2022 Conference",
+      "DOI": "10.1145/3544216.3544249",
+      "url": "https://dl.acm.org/doi/10.1145/3544216.3544249",
+      "extra": "",
+      "tags": [{"tag": "to-read"}],
+      "collections": []
+    }
+  },
+  {
+    "key": "BBBB2222",
+    "version": 3600,
+    "data": {
+      "key": "BBBB2222",
+      "itemType": "preprint",
+      "title": "Attention Is All You Need",
+      "creators": [{"creatorType": "author", "name": "Vaswani et al."}],
+      "date": "June 2017",
+      "repository": "arXiv",
+      "archiveID": "arXiv:1706.03762",
+      "DOI": "10.48550/arXiv.1706.03762",
+      "url": "http://arxiv.org/abs/1706.03762",
+      "tags": [{"tag": "to-read"}]
+    }
+  }
+]

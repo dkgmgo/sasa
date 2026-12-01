@@ -30,6 +30,11 @@ abstract interface class DeviceSettings {
   /// Light, dark, or following the system ([ThemeMode.system], the default).
   Future<ThemeMode> themeMode();
   Future<void> setThemeMode(ThemeMode value);
+
+  /// Read Zotero through the desktop app's local API instead of the Web
+  /// API (Linux).
+  Future<bool> zoteroLocal();
+  Future<void> setZoteroLocal(bool value);
 }
 
 /// [DeviceSettings] in the platform's preferences store (SharedPreferences
@@ -53,6 +58,7 @@ final class PrefsDeviceSettings implements DeviceSettings {
   static const syncFolderKey = 'folder.location';
   static const setupDoneKey = 'setup.done';
   static const themeModeKey = 'ui.themeMode';
+  static const zoteroLocalKey = 'reading.zoteroLocal';
 
   final SharedPreferencesAsync _prefs;
   final DeviceFile? deviceFile;
@@ -134,6 +140,14 @@ final class PrefsDeviceSettings implements DeviceSettings {
   @override
   Future<void> setThemeMode(ThemeMode value) =>
       _prefs.setString(themeModeKey, value.name);
+
+  @override
+  Future<bool> zoteroLocal() async =>
+      await _prefs.getBool(zoteroLocalKey) ?? false;
+
+  @override
+  Future<void> setZoteroLocal(bool value) =>
+      _prefs.setBool(zoteroLocalKey, value);
 }
 
 /// In-memory [DeviceSettings] for tests.
@@ -144,13 +158,16 @@ final class MemoryDeviceSettings implements DeviceSettings {
     FolderLocation? syncFolder,
     bool setupDone = false,
     ThemeMode themeMode = ThemeMode.system,
-  }) : _theme = themeMode,
+    bool zoteroLocal = false,
+  }) : _localZotero = zoteroLocal,
+       _theme = themeMode,
        _force = forceCalDav,
        _id = deviceId,
        _folder = syncFolder,
        _done = setupDone;
 
   ThemeMode _theme;
+  bool _localZotero;
   bool _force;
   final String _id;
   FolderLocation? _folder;
@@ -182,4 +199,10 @@ final class MemoryDeviceSettings implements DeviceSettings {
 
   @override
   Future<void> setThemeMode(ThemeMode value) async => _theme = value;
+
+  @override
+  Future<bool> zoteroLocal() async => _localZotero;
+
+  @override
+  Future<void> setZoteroLocal(bool value) async => _localZotero = value;
 }

@@ -8,6 +8,9 @@ abstract final class SecretKeys {
   static const calDavUrl = 'caldav.url';
   static const calDavUsername = 'caldav.username';
   static const calDavPassword = 'caldav.password';
+
+  /// Zotero Web API key (read access to the personal library is enough).
+  static const zoteroApiKey = 'zotero.apiKey';
 }
 
 /// CalDAV server and login. [toString] never shows the password.

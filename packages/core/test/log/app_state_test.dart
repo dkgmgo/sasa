@@ -311,6 +311,126 @@ void main() {
       expect(s.papers['p1']!.status, PaperStatus.read);
     });
 
+    test('added papers keep their details', () {
+      final s = AppState.fold([
+        ev(
+          t0,
+          const PaperAdded(
+            paperId: 'p2',
+            title: 'Full',
+            source: 'zotero',
+            authors: ['Ada Lovelace'],
+            year: 2024,
+            venue: 'SIGCOMM',
+            abstract: 'Abs',
+            url: 'https://x.org',
+            zoteroKey: 'K',
+          ),
+        ),
+      ]);
+      final info = s.papers['p2']!.info;
+      expect(info.authors, ['Ada Lovelace']);
+      expect(info.year, 2024);
+      expect(info.venue, 'SIGCOMM');
+      expect(info.abstract, 'Abs');
+      expect(info.url, 'https://x.org');
+      expect(info.zoteroKey, 'K');
+    });
+
+    test('notes change without touching the status time; empty clears', () {
+      final s1 = AppState.fold([
+        ev(t0, add),
+        ev(
+          t0.add(const Duration(hours: 1)),
+          const PaperStatusChanged(paperId: 'p1', status: PaperStatus.read),
+        ),
+        ev(
+          t0.add(const Duration(days: 9)),
+          const PaperNoteChanged(paperId: 'p1', note: 'key figure 3'),
+        ),
+      ]);
+      final p = s1.papers['p1']!;
+      expect(p.note, 'key figure 3');
+      expect(p.statusChangedAt, t0.add(const Duration(hours: 1)));
+      final s2 = AppState.fold([
+        ev(t0, add),
+        ev(
+          t0.add(const Duration(hours: 1)),
+          const PaperNoteChanged(paperId: 'p1', note: 'x'),
+        ),
+        ev(
+          t0.add(const Duration(hours: 2)),
+          const PaperNoteChanged(paperId: 'p1', note: '  '),
+        ),
+      ]);
+      expect(s2.papers['p1']!.note, isNull);
+    });
+
+    test('a note stamped before the add is applied after it', () {
+      final s = AppState.fold([
+        ev(
+          t0.subtract(const Duration(minutes: 1)),
+          const PaperNoteChanged(paperId: 'p1', note: 'early'),
+          device: 'android-1',
+        ),
+        ev(t0, add),
+      ]);
+      expect(s.papers['p1']!.note, 'early');
+    });
+
+    test('dismissing removes a paper and remembers it', () {
+      final s = AppState.fold([
+        ev(t0, add),
+        ev(
+          t0.add(const Duration(hours: 1)),
+          const PaperDismissed(paperId: 'p1'),
+        ),
+        ev(
+          t0.add(const Duration(hours: 2)),
+          const PaperDismissed(paperId: 'feed-only'),
+        ),
+      ]);
+      expect(s.papers, isEmpty);
+      expect(s.dismissedPapers, {'p1', 'feed-only'});
+    });
+
+    test('adding a dismissed paper again brings it back as new', () {
+      final s = AppState.fold([
+        ev(t0, add),
+        ev(
+          t0.add(const Duration(hours: 1)),
+          const PaperStatusChanged(paperId: 'p1', status: PaperStatus.read),
+        ),
+        ev(
+          t0.add(const Duration(hours: 2)),
+          const PaperDismissed(paperId: 'p1'),
+        ),
+        ev(
+          t0.add(const Duration(hours: 3)),
+          const PaperAdded(paperId: 'p1', title: 'Again', source: 'manual'),
+        ),
+      ]);
+      expect(s.papers['p1']!.title, 'Again');
+      expect(s.papers['p1']!.status, PaperStatus.toRead);
+      expect(s.papers['p1']!.addedAt, t0.add(const Duration(hours: 3)));
+      expect(s.dismissedPapers, isEmpty);
+    });
+
+    test('a change pending for a dismissed paper is dropped', () {
+      final s = AppState.fold([
+        ev(
+          t0,
+          const PaperStatusChanged(paperId: 'p1', status: PaperStatus.read),
+        ),
+        ev(
+          t0.add(const Duration(hours: 1)),
+          const PaperDismissed(paperId: 'p1'),
+        ),
+        ev(t0.add(const Duration(hours: 2)), add),
+      ]);
+      expect(s.papers['p1']!.status, PaperStatus.toRead);
+    });
+
     test('a status change for a paper never added is not a paper', () {
       final s = AppState.fold([
         ev(

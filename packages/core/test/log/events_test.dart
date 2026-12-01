@@ -55,6 +55,20 @@ void main() {
       doi: '10.1145/1234',
       source: 'zotero',
     ),
+    const PaperAdded(
+      paperId: 'arxiv:2411.01234',
+      title: 'Another paper',
+      source: 'arxiv',
+      arxivId: '2411.01234',
+      authors: ['Ada Lovelace', 'Alan Turing'],
+      year: 2024,
+      url: 'https://arxiv.org/abs/2411.01234',
+      abstract: 'We study…',
+      venue: 'arXiv cs.NI',
+      zoteroKey: 'ABCD1234',
+    ),
+    const PaperNoteChanged(paperId: 'doi:10.1145/1234', note: 'see §3'),
+    const PaperDismissed(paperId: 'arxiv:2411.09999'),
     const PaperStatusChanged(
       paperId: 'doi:10.1145/1234',
       status: PaperStatus.read,
@@ -85,6 +99,8 @@ void main() {
       'teaching.prepared',
       'paper.added',
       'paper.status_changed',
+      'paper.note_changed',
+      'paper.dismissed',
       'deadline.added',
       'deadline.updated',
       'energy.checkin',
@@ -109,6 +125,36 @@ void main() {
       'deadlineId': 'd',
       'done': true,
     });
+  });
+
+  test('a paper added with a PaperInfo keeps all of it', () {
+    final info = PaperInfo(
+      title: 'T',
+      authors: const ['A B'],
+      year: 2020,
+      doi: '10.1145/X',
+      zoteroKey: 'K',
+    );
+    final added = PaperAdded.of(info, paperId: info.id!, source: 'zotero');
+    expect(added.paperId, 'doi:10.1145/x');
+    expect(added.info, info);
+  });
+
+  test('a paper with a bad author list is rejected', () {
+    final e = LogEvent(
+      id: 'id',
+      ts: z(2026, 1, 1),
+      device: 'd',
+      type: 'paper.added',
+      v: 1,
+      data: const {
+        'paperId': 'p',
+        'title': 'T',
+        'source': 'manual',
+        'authors': [1],
+      },
+    );
+    expect(() => decodePayload(e), throwsFormatException);
   });
 
   test('an unknown type decodes as UnknownEvent and keeps its data', () {

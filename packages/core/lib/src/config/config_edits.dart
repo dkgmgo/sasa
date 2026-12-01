@@ -7,6 +7,7 @@ import '../models/mapping_rule.dart';
 import '../models/nudge.dart';
 import '../models/project.dart';
 import 'app_config.dart';
+import 'reading_settings.dart';
 
 /// A change to the configuration, as a pure function.
 ///
@@ -167,6 +168,28 @@ abstract final class ConfigEdits {
   static ConfigEdit setBrief(BriefSettings brief) =>
       (c) => c.copyWith(brief: brief);
 
+  /// Changes the reading settings with [change], applied to the newest
+  /// version (a feed added meanwhile on another device is kept).
+  static ConfigEdit updateReading(
+    ReadingSettings Function(ReadingSettings r) change,
+  ) =>
+      (c) => c.copyWith(reading: change(c.reading));
+
+  /// Adds the feed [url] unless it is listed already.
+  static ConfigEdit addFeed(String url) => updateReading(
+    (r) => r.feeds.contains(url) ? r : r.copyWith(feeds: [...r.feeds, url]),
+  );
+
+  /// Removes the feed [url].
+  static ConfigEdit removeFeed(String url) => updateReading(
+    (r) => r.copyWith(
+      feeds: [
+        for (final f in r.feeds)
+          if (f != url) f,
+      ],
+    ),
+  );
+
   static int _indexOf(AppConfig c, MappingRule rule) {
     final i = c.rules.indexOf(rule);
     if (i < 0) throw ConfigEditConflict('Rule $rule no longer exists');
@@ -292,6 +315,7 @@ final class NudgeDraft {
     required this.end,
     required this.minMinutes,
     required this.durationMin,
+    this.paperQueue = false,
   });
 
   /// The editor's starting point for [n].
@@ -304,6 +328,7 @@ final class NudgeDraft {
     end: n.window.end,
     minMinutes: n.minMinutes,
     durationMin: n.durationMin,
+    paperQueue: n.paperQueue,
   );
 
   final String title;
@@ -314,6 +339,9 @@ final class NudgeDraft {
   final LocalTime end;
   final int minMinutes;
   final int durationMin;
+
+  /// Name the next paper of the reading queue.
+  final bool paperQueue;
 
   /// Why it cannot be saved into [config]; empty when it can.
   Set<NudgeProblem> problems(AppConfig config) => {
@@ -334,6 +362,7 @@ final class NudgeDraft {
     window: TimeWindow(start, end),
     minMinutes: minMinutes,
     durationMin: durationMin,
+    paperQueue: paperQueue,
   );
 }
 

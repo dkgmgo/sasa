@@ -77,6 +77,7 @@ List<ActivityTemplate> defaultTemplates() => List.unmodifiable(const [
     categoryId: 'reading',
     durationMin: 45,
     minChunkMin: 25,
+    paperQueue: true,
   ),
   ActivityTemplate(
     id: 'news',
@@ -113,6 +114,7 @@ List<Nudge> defaultNudges() => List.unmodifiable([
     window: TimeWindow(const LocalTime(9, 0), const LocalTime(11, 0)),
     minMinutes: 30,
     durationMin: 45,
+    paperQueue: true,
   ),
   Nudge(
     id: 'write-blog',

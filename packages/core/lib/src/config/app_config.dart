@@ -10,6 +10,7 @@ import '../models/nudge.dart';
 import '../models/project.dart';
 import '../time_zones.dart';
 import 'defaults.dart';
+import 'reading_settings.dart';
 import 'suggester_weights.dart';
 
 /// Thrown when `config.json` was written by a newer app version.
@@ -40,7 +41,9 @@ final class AppConfig {
     List<Project> projects = const [],
     List<ActivityTemplate>? templates,
     BriefSettings? brief,
-  }) : templates = List.unmodifiable(templates ?? defaultTemplates()),
+    ReadingSettings? reading,
+  }) : reading = reading ?? ReadingSettings.defaults(),
+       templates = List.unmodifiable(templates ?? defaultTemplates()),
        brief = brief ?? BriefSettings.defaults(),
        updatedAt = utcInstant(updatedAt),
        inboxIgnored = List.unmodifiable(inboxIgnored),
@@ -158,14 +161,22 @@ final class AppConfig {
         null => null,
         final b => BriefSettings.fromJson(b),
       },
+      // Optional: absent until the reading queue is set up.
+      reading: switch (data.optObject('reading')) {
+        null => null,
+        final r => ReadingSettings.fromJson(r),
+      },
     );
   }
 
   /// Schema version written by this code.
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
 
   /// `_migrations[n]` turns a version-n document into version n+1.
-  static final Map<int, Json Function(Json)> _migrations = {1: _seedNudges};
+  static final Map<int, Json Function(Json)> _migrations = {
+    1: _seedNudges,
+    2: _namePapers,
+  };
 
   /// Version 1 had no way to edit nudges, so an empty list there is not a
   /// choice: version 2 gets the starter nudges whose category still exists.
@@ -182,6 +193,27 @@ final class AppConfig {
         for (final n in defaultNudges())
           if (categoryIds.contains(n.categoryId)) n.toJson(),
       ],
+    };
+  }
+
+  /// Version 3 lets the starter "read a paper" nudge and template name the
+  /// next paper of the reading queue: they get the flag. (Older builds
+  /// would drop it, and the reading settings, when saving: hence the
+  /// version.)
+  static Json _namePapers(Json v2) {
+    List<Object?> flag(List<Object?> list) => [
+      for (final e in list)
+        if (asJson(e) case final j when j['id'] == 'read-paper')
+          {...j, 'paperQueue': true}
+        else
+          e,
+    ];
+    final templates = v2.opt<List<Object?>>('templates');
+    return {
+      ...v2,
+      'version': 3,
+      'nudges': flag(v2.req<List<Object?>>('nudges')),
+      if (templates != null) 'templates': flag(templates),
     };
   }
 
@@ -207,6 +239,9 @@ final class AppConfig {
 
   /// Projects, with the days given to each.
   final List<Project> projects;
+
+  /// Zotero and feed sources of the reading queue.
+  final ReadingSettings reading;
 
   Category? categoryById(String id) {
     for (final c in categories) {
@@ -234,6 +269,7 @@ final class AppConfig {
     List<ActivityTemplate>? templates,
     BriefSettings? brief,
     List<Project>? projects,
+    ReadingSettings? reading,
   }) => AppConfig(
     updatedAt: updatedAt ?? this.updatedAt,
     timeZone: timeZone ?? this.timeZone,
@@ -246,6 +282,7 @@ final class AppConfig {
     templates: templates ?? this.templates,
     brief: brief ?? this.brief,
     projects: projects ?? this.projects,
+    reading: reading ?? this.reading,
   );
 
   Json toJson() => {
@@ -261,6 +298,7 @@ final class AppConfig {
     'templates': [for (final t in templates) t.toJson()],
     'brief': brief.toJson(),
     'projects': [for (final p in projects) p.toJson()],
+    'reading': reading.toJson(),
   };
 
   @override
@@ -276,7 +314,8 @@ final class AppConfig {
       listEquals(other.inboxIgnored, inboxIgnored) &&
       listEquals(other.templates, templates) &&
       other.brief == brief &&
-      listEquals(other.projects, projects);
+      listEquals(other.projects, projects) &&
+      other.reading == reading;
 
   @override
   int get hashCode => Object.hash(
@@ -291,5 +330,6 @@ final class AppConfig {
     Object.hashAll(templates),
     brief,
     Object.hashAll(projects),
+    reading,
   );
 }

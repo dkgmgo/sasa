@@ -261,8 +261,9 @@ final class TickCommand extends Command<int> {
       s.out.writeln('Nudges: none due.');
       return 0;
     }
+    final paper = nextPaper(state);
     for (final c in due) {
-      final (title, body) = nudgeNotification(c);
+      final (title, body) = nudgeNotification(c, paper: paper);
       try {
         await s.notifier.notify(title, body);
       } on NotifyFailed catch (e) {

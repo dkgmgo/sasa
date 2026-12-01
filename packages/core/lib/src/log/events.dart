@@ -6,6 +6,7 @@ library;
 
 import '../json.dart';
 import '../models/energy.dart';
+import '../models/paper.dart';
 import '../time_zones.dart';
 import 'log_event.dart';
 
@@ -46,6 +47,8 @@ const Set<String> knownEventTypes = {
   TeachingPrepared.typeName,
   PaperAdded.typeName,
   PaperStatusChanged.typeName,
+  PaperNoteChanged.typeName,
+  PaperDismissed.typeName,
   DeadlineAdded.typeName,
   DeadlineUpdated.typeName,
   EnergyCheckin.typeName,
@@ -74,6 +77,8 @@ EventPayload decodePayload(LogEvent e) {
       TeachingPrepared.typeName => TeachingPrepared._fromJson(data),
       PaperAdded.typeName => PaperAdded._fromJson(data),
       PaperStatusChanged.typeName => PaperStatusChanged._fromJson(data),
+      PaperNoteChanged.typeName => PaperNoteChanged._fromJson(data),
+      PaperDismissed.typeName => PaperDismissed._fromJson(data),
       DeadlineAdded.typeName => DeadlineAdded._fromJson(data),
       DeadlineUpdated.typeName => DeadlineUpdated._fromJson(data),
       EnergyCheckin.typeName => EnergyCheckin._fromJson(data),
@@ -437,6 +442,9 @@ final class TeachingPrepared extends EventPayload {
 enum PaperStatus { toRead, reading, read }
 
 /// A paper entered the reading queue.
+///
+/// Its details are copied into the log, so every device shows the same
+/// paper without asking Zotero or arXiv again.
 final class PaperAdded extends EventPayload {
   const PaperAdded({
     required this.paperId,
@@ -444,38 +452,87 @@ final class PaperAdded extends EventPayload {
     required this.source,
     this.doi,
     this.arxivId,
+    this.authors = const [],
+    this.year,
+    this.url,
+    this.abstract,
+    this.venue,
+    this.zoteroKey,
   });
 
-  factory PaperAdded._fromJson(Json j) => PaperAdded(
-    paperId: j.req<String>('paperId'),
-    title: j.req<String>('title'),
-    source: j.req<String>('source'),
-    doi: j.opt<String>('doi'),
-    arxivId: j.opt<String>('arxivId'),
+  /// [info] added from [source] under [paperId].
+  factory PaperAdded.of(
+    PaperInfo info, {
+    required String paperId,
+    required String source,
+  }) => PaperAdded(
+    paperId: paperId,
+    title: info.title,
+    source: source,
+    doi: info.doi,
+    arxivId: info.arxivId,
+    authors: info.authors,
+    year: info.year,
+    url: info.url,
+    abstract: info.abstract,
+    venue: info.venue,
+    zoteroKey: info.zoteroKey,
   );
+
+  factory PaperAdded._fromJson(Json j) {
+    final info = PaperInfo.fromJson(j);
+    return PaperAdded.of(
+      info,
+      paperId: j.req<String>('paperId'),
+      source: j.req<String>('source'),
+    );
+  }
 
   static const typeName = 'paper.added';
 
   final String paperId;
   final String title;
 
-  /// Where it came from, e.g. `zotero`, `arxiv`, `manual`.
+  /// Where it came from: [paperSourceZotero], [paperSourceFeed] or
+  /// [paperSourceManual].
   final String source;
   final String? doi;
   final String? arxivId;
+  final List<String> authors;
+  final int? year;
+  final String? url;
+  final String? abstract;
+  final String? venue;
+  final String? zoteroKey;
+
+  /// The paper's details.
+  PaperInfo get info => PaperInfo(
+    title: title,
+    authors: authors,
+    year: year,
+    doi: doi,
+    arxivId: arxivId,
+    url: url,
+    abstract: abstract,
+    venue: venue,
+    zoteroKey: zoteroKey,
+  );
 
   @override
   String get type => typeName;
 
   @override
-  Json toJson() => {
-    'paperId': paperId,
-    'title': title,
-    'source': source,
-    if (doi != null) 'doi': doi,
-    if (arxivId != null) 'arxivId': arxivId,
-  };
+  Json toJson() => {'paperId': paperId, 'source': source, ...info.toJson()};
 }
+
+/// [PaperAdded.source] of a paper synced from Zotero.
+const String paperSourceZotero = 'zotero';
+
+/// [PaperAdded.source] of a paper accepted from a feed.
+const String paperSourceFeed = 'feed';
+
+/// [PaperAdded.source] of a paper added by hand.
+const String paperSourceManual = 'manual';
 
 /// A paper moved to another reading status.
 final class PaperStatusChanged extends EventPayload {
@@ -506,6 +563,47 @@ final class PaperStatusChanged extends EventPayload {
     'status': status.name,
     if (note != null) 'note': note,
   };
+}
+
+/// The note on a paper was edited; an empty note clears it.
+final class PaperNoteChanged extends EventPayload {
+  const PaperNoteChanged({required this.paperId, required this.note});
+
+  factory PaperNoteChanged._fromJson(Json j) => PaperNoteChanged(
+    paperId: j.req<String>('paperId'),
+    note: j.req<String>('note'),
+  );
+
+  static const typeName = 'paper.note_changed';
+
+  final String paperId;
+  final String note;
+
+  @override
+  String get type => typeName;
+
+  @override
+  Json toJson() => {'paperId': paperId, 'note': note};
+}
+
+/// A paper was turned down in the triage inbox or removed from the queue.
+/// Remembered, so a Zotero sync or a feed does not bring it back; adding
+/// it again by hand does.
+final class PaperDismissed extends EventPayload {
+  const PaperDismissed({required this.paperId});
+
+  factory PaperDismissed._fromJson(Json j) =>
+      PaperDismissed(paperId: j.req<String>('paperId'));
+
+  static const typeName = 'paper.dismissed';
+
+  final String paperId;
+
+  @override
+  String get type => typeName;
+
+  @override
+  Json toJson() => {'paperId': paperId};
 }
 
 // ---- Deadlines ----

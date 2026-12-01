@@ -79,6 +79,7 @@ final class BriefCommand extends Command<int> {
       zone: zone,
       nudgeSatisfied: (n) =>
           isNudgeSatisfied(n, state: state, now: now, zone: zone),
+      nextPaper: nextPaper(state),
     );
     s.out.writeln(brief.text);
     if (!argResults!.flag('notify')) return 0;

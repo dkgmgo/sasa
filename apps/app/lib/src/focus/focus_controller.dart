@@ -61,6 +61,13 @@ final class FocusController extends ChangeNotifier {
     _run = run;
     notifyListeners();
     await _append(run.started);
+    // A session on a queued paper: it is now being read.
+    final state = data.snapshot?.state;
+    if (state != null) {
+      if (readingStartedBy(s.activity, state) case final change?) {
+        await _append(change);
+      }
+    }
     await _notify(run);
   }
 

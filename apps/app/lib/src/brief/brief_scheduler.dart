@@ -78,6 +78,7 @@ final class BriefScheduler {
       nudgeSatisfied: state == null
           ? null
           : (n) => isNudgeSatisfied(n, state: state, now: next, zone: zone),
+      nextPaper: state == null ? null : nextPaper(state),
     );
     await notifier.schedule(
       title: brief.title,

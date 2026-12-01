@@ -36,6 +36,7 @@ class _NudgeEditorState extends State<NudgeEditor> {
   late SchedulePeriod _period;
   late LocalTime _start;
   late LocalTime _end;
+  late bool _paperQueue;
   bool _saving = false;
 
   AppConfig get _config => widget.data.config!;
@@ -55,6 +56,7 @@ class _NudgeEditorState extends State<NudgeEditor> {
     _period = n?.schedule.period ?? SchedulePeriod.day;
     _start = n?.window.start ?? const LocalTime(9, 0);
     _end = n?.window.end ?? const LocalTime(11, 0);
+    _paperQueue = n?.paperQueue ?? false;
   }
 
   @override
@@ -74,6 +76,7 @@ class _NudgeEditorState extends State<NudgeEditor> {
     end: _end,
     minMinutes: int.tryParse(_minMinutes.text.trim()) ?? 0,
     durationMin: int.tryParse(_duration.text.trim()) ?? 0,
+    paperQueue: _paperQueue,
   );
 
   Future<void> _apply(ConfigEdit edit) async {
@@ -298,6 +301,17 @@ class _NudgeEditorState extends State<NudgeEditor> {
               errorText: error(NudgeProblem.badDuration),
             ),
             onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Name the next paper'),
+            subtitle: const Text(
+              'Its reminder and suggestion name the next paper of your '
+              'reading queue.',
+            ),
+            value: _paperQueue,
+            onChanged: (on) => setState(() => _paperQueue = on),
           ),
         ],
       ),

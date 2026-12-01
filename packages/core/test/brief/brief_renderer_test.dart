@@ -72,6 +72,7 @@ void main() {
     DateTime? at,
     BriefSuggestion? suggestFor,
     bool Function(Nudge)? nudgeSatisfied,
+    PaperRecord? nextPaper,
   }) => renderer.render(
     config: cfg ?? config,
     events: events ?? mondayEvents,
@@ -81,6 +82,7 @@ void main() {
     at: at,
     suggestFor: suggestFor,
     nudgeSatisfied: nudgeSatisfied,
+    nextPaper: nextPaper,
   );
 
   test('renders the example brief', () {
@@ -223,6 +225,39 @@ void main() {
         render(cfg: cfg, at: p(2026, 11, 15, 7, 30)).lines.last,
         'Nudges: Write a blog post',
       );
+    });
+
+    test('a nudge that takes papers from the queue names the next one', () {
+      final reading = Nudge(
+        id: 'r',
+        title: 'Read a paper',
+        categoryId: 'reading',
+        schedule: Schedule(weekdays: {1}, period: SchedulePeriod.day),
+        window: w('09:00', '11:00'),
+        minMinutes: 30,
+        durationMin: 45,
+        paperQueue: true,
+      );
+      final paper = PaperRecord(
+        paperId: 'p',
+        info: PaperInfo(
+          title: 'Predicting IPv4 services across all ports with a very long title',
+        ),
+        source: paperSourceManual,
+        status: PaperStatus.toRead,
+        addedAt: p(2026, 11, 1),
+      );
+      final c = config.copyWith(
+        nudges: [
+          reading,
+          nudge('Veille', {1}),
+        ],
+      );
+      expect(
+        render(cfg: c, nextPaper: paper).lines.last,
+        'Nudges: Read a paper (“Predicting IPv4 services across all…”), Veille',
+      );
+      expect(render(cfg: c).lines.last, 'Nudges: Read a paper, Veille');
     });
 
     test('leaves out the ones already satisfied', () {

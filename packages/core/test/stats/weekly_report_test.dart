@@ -89,7 +89,7 @@ void main() {
               paperId: 'a',
               title: 'Attention | is all',
               source: 'manual',
-              doi: '10.1/x',
+              doi: '10.1000/x',
             ),
           ),
           ev(
@@ -152,7 +152,7 @@ Target: the time set for each project, by default 4 h per project day.
 
 ## Papers read
 
-- Attention | is all (doi:10.1/x)
+- Attention | is all (doi:10.1000/x)
 ''');
     });
 

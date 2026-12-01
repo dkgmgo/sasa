@@ -262,6 +262,7 @@ class _SuggestionBody extends StatelessWidget {
 
   static IconData _icon(ReasonKind k) => switch (k) {
     ReasonKind.nudge => Icons.notifications_none,
+    ReasonKind.paper => Icons.menu_book_outlined,
     ReasonKind.project => Icons.work_outline,
     ReasonKind.due => Icons.event,
     ReasonKind.neglect => Icons.balance,

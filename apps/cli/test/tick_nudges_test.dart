@@ -76,6 +76,26 @@ void main() {
     expect(out2, contains('Nudges: none due.'));
   });
 
+  test('the "read a paper" nudge names the next paper of the queue', () async {
+    final log = folder().eventLog(deviceId: 'android-1', clock: clock);
+    await log.append(
+      const PaperAdded(
+        paperId: 'arxiv:1706.03762',
+        title: 'Attention Is All You Need',
+        source: paperSourceFeed,
+        arxivId: '1706.03762',
+      ),
+    );
+    await tick();
+    expect(notifier.shown, [
+      (
+        'Read a paper',
+        'Next: “Attention Is All You Need”. Not done yet today: 30 min would '
+            'do it.',
+      ),
+    ]);
+  });
+
   test('a nudge already satisfied today is not sent', () async {
     final log = folder().eventLog(deviceId: 'android-1', clock: clock);
     await log.append(
