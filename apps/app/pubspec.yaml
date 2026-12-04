@@ -1,7 +1,7 @@
 name: sasa
 description: "Sasa, a local-first day organiser."
 publish_to: none
-version: 0.1.0+2
+version: 0.1.1+3
 resolution: workspace
 
 environment:
