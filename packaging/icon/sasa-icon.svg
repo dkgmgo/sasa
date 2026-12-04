@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <!-- Sasa app icon: a Zanzibar-door arch looking out on the sea at sunrise. Source of the Linux icon and the legacy Android launcher PNGs (tools/icons.sh); the Android adaptive layers in res/drawable mirror these shapes. -->
-<rect width="1024" height="1024" fill="#F3E3C3"/>
+<rect width="1024" height="1024" rx="192" fill="#F3E3C3"/>
 <path d="M432 600 A80 80 0 0 1 592 600 Z" fill="#FF7A5C"/>
 <rect x="342" y="600" width="340" height="200" fill="#5CC2BC"/>
 <path d="M372 668 Q 400 648 428 668 T 484 668 T 540 668 T 596 668 T 652 668" fill="none" stroke="#0B7474" stroke-width="20" stroke-linecap="round"/>
