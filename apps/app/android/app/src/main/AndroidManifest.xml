@@ -4,6 +4,10 @@
          permission the brief is scheduled inexactly. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Network: reading feeds (arXiv, DOI and Zotero lookups) and CalDAV.
+         Debug and profile builds get it from their own manifests; release
+         builds only see this one. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Sasa"
         android:name="${applicationName}"
