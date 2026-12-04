@@ -4,6 +4,7 @@ import 'package:sasa/main.dart';
 import 'package:sasa/src/category_style.dart';
 import 'package:sasa/src/device_settings.dart';
 import 'package:sasa/src/stats/stats_screen.dart';
+import 'package:sasa/src/theme/shapes.dart';
 import 'package:sasa_core/sasa_core.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -156,6 +157,30 @@ void main() {
   }
 
   group('Today', () {
+    testWidgets('the waves sit at the bottom of a tall window', (tester) async {
+      await start(tester, size: const Size(1400, 2400));
+      final list = tester.getRect(find.byType(CustomScrollView));
+      final waves = tester.getRect(find.byType(WaveFooter));
+      expect(waves.bottom, moreOrLessEquals(list.bottom, epsilon: 0.5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the waves follow the content when it is taller', (
+      tester,
+    ) async {
+      await start(tester, size: const Size(420, 600));
+      final list = tester.getRect(find.byType(CustomScrollView));
+      final waves = find.byType(WaveFooter, skipOffstage: false);
+      // Below the fold: right after the content, not stretched to it.
+      expect(tester.getRect(waves).top, greaterThan(list.bottom));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(waves).bottom,
+        moreOrLessEquals(list.bottom, epsilon: 0.5),
+      );
+    });
+
     testWidgets('timeline, free time, all-day events and due tasks', (
       tester,
     ) async {

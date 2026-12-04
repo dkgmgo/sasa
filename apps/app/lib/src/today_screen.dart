@@ -150,19 +150,32 @@ class _TodayScreenState extends State<TodayScreen> {
       ];
       return RefreshIndicator(
         onRefresh: _c.refresh,
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            Padding(
+        child: CustomScrollView(
+          // Pull to refresh even when the content fits the window.
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: content,
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: content,
+                ),
               ),
             ),
-            // Room for the "I'm free" button above the waves.
-            const SizedBox(height: 88),
-            const WaveFooter(),
+            // The waves close the screen: at the bottom of a window taller
+            // than the content, else right after it.
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  // Room for the "I'm free" button above the waves.
+                  SizedBox(height: 88),
+                  WaveFooter(),
+                ],
+              ),
+            ),
           ],
         ),
       );
