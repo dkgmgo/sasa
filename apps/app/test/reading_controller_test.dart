@@ -292,6 +292,81 @@ void main() {
     });
   });
 
+  group('triage time', () {
+    String itemOf(int i) =>
+        '<item><title>P$i</title>'
+        '<link>https://arxiv.org/abs/2611.0000$i</link>'
+        '<guid isPermaLink="false">oai:arXiv.org:2611.0000${i}v1</guid>'
+        '<arxiv:announce_type>new</arxiv:announce_type></item>';
+
+    String rssOf(int n) =>
+        '<?xml version="1.0"?><rss xmlns:arxiv="http://arxiv.org/schemas/atom" '
+        'version="2.0"><channel><title>cs.NI</title>'
+        '${[for (var i = 1; i <= n; i++) itemOf(i)].join()}'
+        '</channel></rss>';
+
+    Future<(DataController, ReadingController)> withInbox(int n) async {
+      final (data, c) = await open();
+      server = (_) => http.Response(rssOf(n), 200);
+      await c.addFeed('cs.NI');
+      await c.fetchFeeds();
+      expect(c.inbox, hasLength(n));
+      return (data, c);
+    }
+
+    List<FocusSession> sessions(DataController d) => d.snapshot!.state.sessions;
+
+    test('accepts and dismisses log one news session when leaving', () async {
+      final (data, c) = await withInbox(3);
+      final start = clock.now();
+      await c.accept(c.inbox.first);
+      clock.advance(const Duration(minutes: 2));
+      await c.dismiss(c.inbox.first);
+      clock.advance(const Duration(minutes: 3));
+      await c.dismiss(c.inbox.first);
+      expect(sessions(data), isEmpty);
+
+      clock.advance(const Duration(minutes: 10));
+      await c.endTriage();
+      final s = sessions(data).single;
+      expect(s.categoryId, 'news');
+      expect(s.activityId, triageActivityId);
+      expect(s.start, start);
+      expect(s.end, start.add(const Duration(minutes: 5, seconds: 30)));
+
+      // Nothing left open: leaving again logs nothing.
+      await c.endTriage();
+      expect(sessions(data), hasLength(1));
+    });
+
+    test('a long pause closes the session at the next decision', () async {
+      final (data, c) = await withInbox(3);
+      await c.dismiss(c.inbox.first);
+      clock.advance(const Duration(minutes: 2));
+      await c.dismiss(c.inbox.first);
+      clock.advance(const Duration(minutes: 20));
+      await c.dismiss(c.inbox.first);
+      expect(
+        sessions(data).single.duration,
+        const Duration(minutes: 2, seconds: 30),
+      );
+      // The last decision alone is too short to log.
+      await c.endTriage();
+      expect(sessions(data), hasLength(1));
+    });
+
+    test('removing a queued paper is not triage', () async {
+      final (data, c) = await withInbox(1);
+      await c.accept(c.inbox.single);
+      clock.advance(const Duration(minutes: 2));
+      await c.remove(c.queue.single);
+      clock.advance(const Duration(minutes: 2));
+      await c.endTriage();
+      // Only the accept counted: too short to log.
+      expect(sessions(data), isEmpty);
+    });
+  });
+
   test('the cache survives a JSON round trip, dropping bad entries', () {
     final c = ReadingCache(
       inbox: [

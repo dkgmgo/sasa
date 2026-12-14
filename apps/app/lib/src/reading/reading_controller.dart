@@ -240,11 +240,51 @@ final class ReadingController extends ChangeNotifier {
   // ---- Queue changes (logged) ----
 
   /// Moves [item] from the inbox to the queue.
-  Future<String?> accept(InboxPaper item) => _append(acceptInboxPaper(item));
+  Future<String?> accept(InboxPaper item) =>
+      _triaged(_append(acceptInboxPaper(item)));
 
   /// Turns [item] down; it does not come back.
   Future<String?> dismiss(InboxPaper item) =>
-      _append(PaperDismissed(paperId: item.id));
+      _triaged(_append(PaperDismissed(paperId: item.id)));
+
+  // ---- Triage time (logged as news/veille) ----
+
+  TriageSpan? _triage;
+
+  /// Whether inbox decisions are being timed.
+  bool get triageOpen => _triage != null;
+
+  /// Counts a saved inbox decision towards triage time; a span closed by
+  /// a long pause is logged at once.
+  Future<String?> _triaged(Future<String?> decision) async {
+    final problem = await decision;
+    if (problem != null) return problem;
+    final step = triageDecision(_triage, clock.now());
+    _triage = step.open;
+    if (step.closed case final closed?) await _logTriage(closed);
+    return null;
+  }
+
+  /// Ends triage timing (leaving the reading screen, app in background):
+  /// logs the session when long enough.
+  Future<void> endTriage() async {
+    final span = _triage;
+    if (span == null) return;
+    _triage = null;
+    await _logTriage(span);
+  }
+
+  Future<void> _logTriage(TriageSpan span) async {
+    final session = triageSession(
+      span,
+      categories: data.config?.categories ?? const [],
+      state: _state,
+      sessionId: uuidV4(_random),
+    );
+    if (session == null) return;
+    final problem = await _append(session);
+    if (problem != null) debugPrint('Triage time not saved.');
+  }
 
   Future<String?> setStatus(PaperRecord p, PaperStatus status) =>
       _append(PaperStatusChanged(paperId: p.paperId, status: status));

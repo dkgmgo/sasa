@@ -142,6 +142,14 @@ void main() {
     // Let the snack bars run out.
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
+
+    // Leaving the screen logs the triage time as news/veille.
+    expect(data.snapshot!.state.sessions, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => data.reload());
+    final s = data.snapshot!.state.sessions.single;
+    expect(s.categoryId, 'news');
+    expect(s.duration, const Duration(minutes: 1, seconds: 30));
   });
 
   testWidgets('empty queue points to the sources', (tester) async {

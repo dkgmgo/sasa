@@ -21,10 +21,21 @@ class ReadingScreen extends StatefulWidget {
 class _ReadingScreenState extends State<ReadingScreen> {
   ReadingController get _c => widget.controller;
 
+  /// Triage time ends when the app is hidden or the screen closed.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _c.endTriage);
     _c.refresh();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _c.endTriage();
+    super.dispose();
   }
 
   void _openSettings() => Navigator.of(context).push(

@@ -42,6 +42,7 @@ export 'src/models/task_item.dart';
 export 'src/nudges.dart';
 export 'src/projects.dart';
 export 'src/reading/reading_queue.dart';
+export 'src/reading/triage_time.dart';
 export 'src/secrets.dart';
 export 'src/sources/calendar_source.dart';
 export 'src/sources/fallback_source.dart';
