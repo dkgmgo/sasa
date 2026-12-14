@@ -19,6 +19,7 @@ import '../models/category.dart';
 import '../models/energy.dart';
 import '../models/free_block.dart';
 import '../models/local_time.dart';
+import '../models/mapping_rule.dart';
 import '../models/nudge.dart';
 import '../models/project.dart';
 import '../models/task_item.dart';
@@ -109,6 +110,21 @@ final class SuggestContext {
 
   /// Papers in the queue (being read or to read).
   late final int queueLength = readingQueue(state).length;
+
+  final _projectMinutes = <String, int>{};
+
+  /// Focus-session minutes logged for [projectId] since [weekStart].
+  int projectMinutesThisWeek(String projectId) =>
+      _projectMinutes.putIfAbsent(projectId, () {
+        var total = Duration.zero;
+        for (final s in state.sessions) {
+          if (s.projectId != projectId) continue;
+          final from = s.start.isAfter(weekStart) ? s.start : weekStart;
+          final to = s.end.isBefore(now) ? s.end : now;
+          if (to.isAfter(from)) total += to.difference(from);
+        }
+        return total.inMinutes;
+      });
 
   /// Skips of [activityId] within [skipMemory] before [now].
   int recentSkips(String activityId) =>
@@ -211,10 +227,87 @@ List<Activity> nudgeCandidates(SuggestContext ctx) {
 bool isNudgeDue(Nudge nudge, SuggestContext ctx) =>
     checkNudge(nudge, state: ctx.state, now: ctx.now, zone: ctx.zone).isDue;
 
-/// Every candidate: tasks, then due nudges, then templates.
+/// Smallest piece of project work when its rule sets none.
+const int projectChunkMin = 25;
+
+/// How time on a project is spent: category, length and smallest piece.
+final class ProjectWork {
+  const ProjectWork({
+    required this.category,
+    required this.durationMin,
+    required this.minChunkMin,
+    required this.energy,
+  });
+
+  final Category category;
+  final int durationMin;
+  final int? minChunkMin;
+  final Energy energy;
+}
+
+/// The work of [project], from the highest-priority rule that names it
+/// and whose category exists (the first such rule on a tie): its category,
+/// and its length, chunk and energy, else the category's (chunks of
+/// [projectChunkMin]). Null when no rule names the project.
+ProjectWork? projectWork(AppConfig config, Project project) {
+  MappingRule? best;
+  Category? category;
+  for (final r in config.rules) {
+    if (r.projectId != project.id) continue;
+    final c = config.categoryById(r.categoryId);
+    if (c == null) continue;
+    if (best == null || r.priority > best.priority) {
+      best = r;
+      category = c;
+    }
+  }
+  if (best == null || category == null) return null;
+  final duration = best.durationMin ?? category.defaultDurationMin;
+  return ProjectWork(
+    category: category,
+    durationMin: duration,
+    minChunkMin:
+        best.minChunkMin ??
+        (duration > projectChunkMin ? projectChunkMin : null),
+    energy: best.energy ?? category.defaultEnergy,
+  );
+}
+
+/// Id of the activity of working on project [id].
+String projectActivityId(String id) => 'project:$id';
+
+/// The title of working on [project].
+String projectActivityTitle(Project project) => 'Work on ${project.name}';
+
+/// Projects behind their weekly target, as activities: active, with a
+/// target, fewer minutes logged for them this week than the target, and a
+/// rule that names them (see [projectWork]). Project days are left to the
+/// filters.
+List<Activity> projectCandidates(SuggestContext ctx) => [
+  for (final p in ctx.config.projects)
+    if (!p.onHold && p.targetMin > 0)
+      if (ctx.projectMinutesThisWeek(p.id) < p.targetMin)
+        if (projectWork(ctx.config, p) case final w?) projectActivity(p, w),
+];
+
+/// Working on [project] as [work] says.
+Activity projectActivity(Project project, ProjectWork work) => Activity(
+  id: projectActivityId(project.id),
+  title: projectActivityTitle(project),
+  categoryId: work.category.id,
+  durationMin: work.durationMin,
+  energy: work.energy,
+  source: ActivitySource.project,
+  refId: project.id,
+  minChunkMin: work.minChunkMin,
+  projectId: project.id,
+);
+
+/// Every candidate: tasks, then due nudges, then projects, then templates.
 List<Activity> allCandidates(Iterable<TaskItem> tasks, SuggestContext ctx) => [
   ...taskCandidates(tasks, ctx.config),
   ...nudgeCandidates(ctx),
+  ...projectCandidates(ctx),
   ...templateCandidates(ctx.config, state: ctx.state),
 ];
 
@@ -473,11 +566,12 @@ TimeWindow? preferredWindowOf(Activity a, Category c, AppConfig config) {
 /// Scores [c] in [ctx].
 ScoreBreakdown scoreCandidate(Candidate c, SuggestContext ctx) {
   final a = c.activity;
+  final (done, target) = _progressOf(c, ctx);
   return ScoreBreakdown(
     urgency: urgencyScore(a.due, ctx.now),
     neglect: neglectScore(
-      minutesThisWeek: ctx.minutesThisWeek(a.categoryId),
-      weeklyTargetMin: c.category.weeklyTargetMin,
+      minutesThisWeek: done,
+      weeklyTargetMin: target,
       daysIntoWeek: ctx.weekday,
     ),
     fit: fitScore(freeMin: ctx.freeMin, durationMin: c.plannedMin),
@@ -488,6 +582,19 @@ ScoreBreakdown scoreCandidate(Candidate c, SuggestContext ctx) {
     energyMatch: energyMatchScore(a.energy, ctx.energy),
     skips: ctx.recentSkips(a.id),
     weights: ctx.config.weights,
+  );
+}
+
+/// Minutes this week and weekly target behind the neglect term: the
+/// project's for project work, else the category's.
+(int, int) _progressOf(Candidate c, SuggestContext ctx) {
+  final p = c.project;
+  if (c.activity.source == ActivitySource.project && p != null) {
+    return (ctx.projectMinutesThisWeek(p.id), p.targetMin);
+  }
+  return (
+    ctx.minutesThisWeek(c.activity.categoryId),
+    c.category.weeklyTargetMin,
   );
 }
 
@@ -545,11 +652,16 @@ List<Reason> explain(Candidate c, ScoreBreakdown score, SuggestContext ctx) {
     ));
   }
   if (score.neglect > 0) {
-    final done = formatMinutes(ctx.minutesThisWeek(a.categoryId));
-    final target = formatMinutes(cat.weeklyTargetMin);
+    final (done, target) = _progressOf(c, ctx);
+    final name = a.source == ActivitySource.project
+        ? c.project?.name ?? cat.name
+        : cat.name;
     ranked.add((
       score.contribution(ScoreTerm.neglect),
-      Reason(ReasonKind.neglect, '${cat.name}: $done/$target this week'),
+      Reason(
+        ReasonKind.neglect,
+        '$name: ${formatMinutes(done)}/${formatMinutes(target)} this week',
+      ),
     ));
   }
   if (c.isChunk) {
@@ -689,9 +801,10 @@ int _sourceRank(ActivitySource s) => switch (s) {
   ActivitySource.deadline => 1,
   ActivitySource.teachingPrep => 2,
   ActivitySource.nudge => 3,
-  ActivitySource.paper => 4,
-  ActivitySource.template => 5,
-  ActivitySource.manual => 6,
+  ActivitySource.project => 4,
+  ActivitySource.paper => 5,
+  ActivitySource.template => 6,
+  ActivitySource.manual => 7,
 };
 
 /// Orders suggestions best first. Ties (within 1e-9) go to: tasks before

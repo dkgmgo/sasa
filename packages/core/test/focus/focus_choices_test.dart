@@ -44,9 +44,31 @@ void main() {
         categoryId: 'writing',
         projectId: 'paused',
       ),
+      MappingRule(
+        field: MatchField.list,
+        pattern: 'Thesis',
+        categoryId: 'research',
+        projectId: 'thesis',
+      ),
+      MappingRule(
+        field: MatchField.list,
+        pattern: 'Site',
+        categoryId: 'writing',
+        durationMin: 30,
+        projectId: 'site',
+      ),
     ],
     projects: [
       Project(id: 'paused', name: 'Paused', color: '#888888', onHold: true),
+      Project(id: 'thesis', name: 'Thesis', color: '#336699'),
+      Project(id: 'norule', name: 'No rule', color: '#669933'),
+      // Monday 14 December is its day: listed first.
+      Project(
+        id: 'site',
+        name: 'Site',
+        color: '#993366',
+        weekdays: const {DateTime.monday},
+      ),
     ],
   );
   final state = AppState.fold([
@@ -72,10 +94,15 @@ void main() {
     List<TaskItem> tasks = const [],
     AppConfig? config,
     AppState? st,
-  }) => focusChoices(tasks: tasks, config: config ?? base, state: st ?? state);
+  }) => focusChoices(
+    tasks: tasks,
+    config: config ?? base,
+    state: st ?? state,
+    weekday: DateTime.monday,
+  );
 
   group('choices', () {
-    test('tasks by due date (none last), then papers, then routines', () {
+    test('tasks by due date, then projects, papers, routines', () {
       final c = choices(
         tasks: [
           task('later', due: z(2026, 12, 20)),
@@ -87,6 +114,8 @@ void main() {
         'task:soon',
         'task:later',
         'task:undated',
+        'project:site',
+        'project:thesis',
         'paper:doi:a',
         'paper:doi:b',
         'template:deep-research',
@@ -178,6 +207,46 @@ void main() {
     });
   });
 
+  group('projects', () {
+    test('active projects with a rule: today first, as their rule says', () {
+      final projects = [
+        for (final c in choices())
+          if (c.kind == FocusChoiceKind.project) c,
+      ];
+      expect(projects.map((c) => c.activity.id), [
+        'project:site',
+        'project:thesis',
+      ]);
+      final site = projects.first.activity;
+      expect(site.title, 'Work on Site');
+      expect(site.categoryId, 'writing');
+      expect(site.durationMin, 30);
+      expect(site.projectId, 'site');
+      expect(site.source, ActivitySource.project);
+      expect(projects.first.category.id, 'writing');
+    });
+
+    test('with its target reached, a project is still offered', () {
+      final st = AppState.fold([
+        ev(
+          now,
+          SessionCompleted(
+            sessionId: 's',
+            activityId: 'project:site',
+            categoryId: 'writing',
+            start: now.subtract(const Duration(hours: 9)),
+            end: now,
+            projectId: 'site',
+          ),
+        ),
+      ]);
+      expect(
+        choices(st: st).map((c) => c.activity.id),
+        contains('project:site'),
+      );
+    });
+  });
+
   group('search', () {
     test('matches title or category name, any case', () {
       final c = choices(tasks: [task('t', title: 'Fix the proof')]);
@@ -208,6 +277,16 @@ void main() {
       expect(a.source, ActivitySource.manual);
       expect(a.projectId, isNull);
       expect(a.paperId, isNull);
+    });
+
+    test('with a project', () {
+      final a = manualFocusActivity(
+        id: 'u',
+        title: 'Fix the footer',
+        category: writing,
+        project: base.projectById('site'),
+      );
+      expect(a.projectId, 'site');
     });
 
     test('no title: the category name', () {

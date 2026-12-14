@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import '../log/app_state.dart';
 import '../models/activity.dart';
 import '../models/category.dart';
+import '../models/project.dart';
 import '../models/task_item.dart';
 import '../reading/reading_queue.dart';
 import '../suggester/suggester.dart';
@@ -15,7 +16,7 @@ import '../suggester/suggester.dart';
 const List<int> focusDurationPresets = [15, 25, 45, 60, 90];
 
 /// Where a [FocusChoice] comes from, in display order.
-enum FocusChoiceKind { task, paper, routine }
+enum FocusChoiceKind { task, project, paper, routine }
 
 /// Something a focus session can be started on.
 final class FocusChoice {
@@ -29,18 +30,22 @@ final class FocusChoice {
   String toString() => 'FocusChoice(${activity.id})';
 }
 
-/// Every choice: tasks (earliest due first, undated last), then papers in
-/// queue order, then routines in config order.
+/// Every choice: tasks (earliest due first, undated last), then projects
+/// (those of [weekday] first; 1 = Monday), then papers in queue order,
+/// then routines in config order.
 ///
 /// Tasks are those a rule classifies, not done, and not in a project on
-/// hold. Papers are read in the category of the first template (else
-/// nudge) that takes papers from the queue; without one they are left out.
+/// hold. Projects are the active ones a rule names (see [projectWork]),
+/// whatever their weekly time so far. Papers are read in the category of
+/// the first template (else nudge) that takes papers from the queue;
+/// without one they are left out.
 /// Routines are the templates that do not take papers (the papers are
 /// listed one by one instead).
 List<FocusChoice> focusChoices({
   required Iterable<TaskItem> tasks,
   required AppConfig config,
   required AppState state,
+  required int weekday,
 }) {
   final out = <FocusChoice>[];
 
@@ -57,6 +62,23 @@ List<FocusChoice> focusChoices({
     return x.activity.title.compareTo(y.activity.title);
   });
   out.addAll(taskChoices);
+
+  final active = [
+    for (final p in config.projects)
+      if (!p.onHold) p,
+  ];
+  for (final p in [
+    for (final p in active)
+      if (p.weekdays.contains(weekday)) p,
+    for (final p in active)
+      if (!p.weekdays.contains(weekday)) p,
+  ]) {
+    if (projectWork(config, p) case final w?) {
+      out.add(
+        FocusChoice(projectActivity(p, w), FocusChoiceKind.project, w.category),
+      );
+    }
+  }
 
   if (_paperReading(config) case (final category, final minutes)) {
     for (final p in readingQueue(state)) {
@@ -128,12 +150,13 @@ List<FocusChoice> searchFocusChoices(List<FocusChoice> choices, String query) {
 }
 
 /// An activity typed in by the user: [title] (the category name when
-/// blank) in [category], with its default length and energy. [id] makes
-/// it unique (a fresh UUID).
+/// blank) in [category], with its default length and energy, for
+/// [project] if given. [id] makes it unique (a fresh UUID).
 Activity manualFocusActivity({
   required String id,
   required String title,
   required Category category,
+  Project? project,
 }) {
   final t = title.trim().replaceAll(RegExp(r'\s+'), ' ');
   return Activity(
@@ -143,6 +166,7 @@ Activity manualFocusActivity({
     durationMin: category.defaultDurationMin,
     energy: category.defaultEnergy,
     source: ActivitySource.manual,
+    projectId: project?.id,
   );
 }
 

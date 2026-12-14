@@ -11,6 +11,9 @@ enum ActivitySource {
   deadline,
   paper,
 
+  /// Time on a project behind its weekly target.
+  project,
+
   /// Typed in when starting a focus session, not suggested.
   manual,
 }

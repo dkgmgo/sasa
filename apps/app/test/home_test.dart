@@ -1007,6 +1007,88 @@ void main() {
       await settle(tester);
       expect(find.text('Thesis day'), findsOneWidget);
     });
+
+    // Thesis time comes from a calendar rule: its tasks stay unclassified,
+    // so only the project itself can be suggested for it.
+    const thesisCalendar = MappingRule(
+      field: MatchField.calendar,
+      pattern: 'Thesis',
+      categoryId: 'research',
+      durationMin: 60,
+      projectId: 'thesis',
+    );
+
+    testWidgets("I'm free suggests work on a project behind its target", (
+      tester,
+    ) async {
+      await start(
+        tester,
+        projects: [thesis],
+        rules: const [phdRule, thesisCalendar],
+      );
+      await tester.tap(find.text("I'm free"));
+      await settle(tester);
+      final ranked = services.suggest.deck!.ranked;
+      final i = ranked.indexWhere((s) => s.activity.id == 'project:thesis');
+      expect(i, inInclusiveRange(0, 2));
+      for (var n = 0; n < i; n++) {
+        await tester.tap(find.text('Another one'));
+        await settle(tester);
+      }
+      expect(find.text('Work on Thesis'), findsOneWidget);
+      expect(find.text('Thesis day'), findsOneWidget);
+      // Monday: 1 of 1 project day in, 4 h target.
+      expect(find.text('Thesis: 0 min/4 h this week'), findsOneWidget);
+      await tester.tap(find.text('Start'));
+      await settle(tester);
+      final s = (await loggedState()).activeSessions.values.single;
+      expect(s.activityId, 'project:thesis');
+      expect(s.projectId, 'thesis');
+      expect(s.categoryId, 'research');
+    });
+
+    testWidgets('Focus on: a project, or a typed-in task for one', (
+      tester,
+    ) async {
+      await start(
+        tester,
+        projects: [thesis],
+        rules: const [phdRule, thesisCalendar],
+      );
+      await tester.tap(find.byTooltip('Focus on…'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(FocusPickerSheet),
+          matching: find.text('Projects'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Research · 1 h'), findsOneWidget);
+      await tester.tap(find.text('Work on Thesis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Something else'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'What will you do?'),
+        'Fix figure 3',
+      );
+      expect(find.text('Project'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Thesis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('25 min'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start'));
+      await settle(tester);
+      final s = (await loggedState()).activeSessions.values.single;
+      expect(s.activityId, startsWith('manual:'));
+      expect(s.title, 'Fix figure 3');
+      expect(s.projectId, 'thesis');
+      expect(s.plannedMin, 25);
+    });
   });
 
   group('Nudges', () {

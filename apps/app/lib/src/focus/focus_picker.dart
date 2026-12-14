@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:sasa_core/sasa_core.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../category_style.dart';
 import '../data_controller.dart';
@@ -61,6 +62,9 @@ class _FocusPickerSheetState extends State<FocusPickerSheet> {
   /// True when typing something else (then [_category] applies).
   bool _manual = false;
   Category? _category;
+
+  /// Project of a typed-in activity; null: none.
+  Project? _project;
   int? _minutes;
   bool _starting = false;
 
@@ -82,6 +86,7 @@ class _FocusPickerSheetState extends State<FocusPickerSheet> {
     _picked = null;
     _title.text = _query.text.trim();
     _category = config.categories.isEmpty ? null : config.categories.first;
+    _project = null;
     _minutes = _category?.defaultDurationMin;
   });
 
@@ -101,6 +106,7 @@ class _FocusPickerSheetState extends State<FocusPickerSheet> {
         id: uuidV4(_random),
         title: _title.text,
         category: c,
+        project: _project,
       );
     } else {
       activity = _picked!.activity;
@@ -134,13 +140,14 @@ class _FocusPickerSheetState extends State<FocusPickerSheet> {
 
   Widget _list(BuildContext context, AppConfig config) {
     final theme = Theme.of(context);
+    final now = widget.focus.clock.now();
     final all = focusChoices(
       tasks: widget.today.tasks,
       config: config,
       state: widget.data.snapshot?.state ?? AppState.empty,
+      weekday: tz.TZDateTime.from(now, widget.today.zone).weekday,
     );
     final shown = searchFocusChoices(all, _query.text);
-    final now = widget.focus.clock.now();
     final children = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -179,6 +186,7 @@ class _FocusPickerSheetState extends State<FocusPickerSheet> {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
           child: Text(switch (kind) {
             FocusChoiceKind.task => 'Tasks',
+            FocusChoiceKind.project => 'Projects',
             FocusChoiceKind.paper => 'Papers',
             FocusChoiceKind.routine => 'Routines',
           }, style: theme.textTheme.titleSmall),
@@ -271,6 +279,30 @@ class _FocusPickerSheetState extends State<FocusPickerSheet> {
                   ),
               ],
             ),
+            if (config.projects.any((p) => !p.onHold)) ...[
+              const SizedBox(height: 16),
+              Text('Project', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('None'),
+                    selected: _project == null,
+                    onSelected: (_) => setState(() => _project = null),
+                  ),
+                  for (final p in config.projects)
+                    if (!p.onHold)
+                      ChoiceChip(
+                        avatar: ProjectDot(p),
+                        label: Text(p.name),
+                        selected: _project?.id == p.id,
+                        onSelected: (_) => setState(() => _project = p),
+                      ),
+                ],
+              ),
+            ],
           ] else
             Row(
               children: [

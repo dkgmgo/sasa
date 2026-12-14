@@ -384,14 +384,29 @@ void main() {
         ],
         context: ctx(config, now),
       );
-      expect(r.ranked.map((s) => s.activity.refId).toSet(), {
-        't',
-        'urgent',
-        'm',
-      });
+      bool isTask(Activity a) => a.source == ActivitySource.task;
       expect(
-        {for (final x in r.rejected) x.activity.refId: x.reason},
+        r.ranked
+            .where((s) => isTask(s.activity))
+            .map((s) => s.activity.refId)
+            .toSet(),
+        {'t', 'urgent', 'm'},
+      );
+      expect(
+        {
+          for (final x in r.rejected)
+            if (isTask(x.activity)) x.activity.refId: x.reason,
+        },
         {'p': Rejection.notProjectDay, 'h': Rejection.onHold},
+      );
+      // Project work follows the same project days.
+      expect(r.ranked.map((s) => s.activity.id), contains('project:thesis'));
+      expect(
+        {
+          for (final x in r.rejected)
+            if (!isTask(x.activity)) x.activity.id: x.reason,
+        },
+        {'project:paper': Rejection.notProjectDay},
       );
     });
 
@@ -401,7 +416,20 @@ void main() {
         tasks: [task('t', 'PhD'), task('p', 'Paper'), task('h', 'Held')],
         context: ctx(config, friday),
       );
-      expect(r.ranked.map((s) => s.activity.refId).toSet(), {'t', 'p'});
+      expect(
+        r.ranked
+            .where((s) => s.activity.source == ActivitySource.task)
+            .map((s) => s.activity.refId)
+            .toSet(),
+        {'t', 'p'},
+      );
+      expect(
+        r.ranked
+            .where((s) => s.activity.source == ActivitySource.project)
+            .map((s) => s.activity.id)
+            .toSet(),
+        {'project:thesis', 'project:paper'},
+      );
     });
 
     test('templates and nudges are never held back by projects', () {
