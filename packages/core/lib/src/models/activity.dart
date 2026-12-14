@@ -3,7 +3,17 @@ import '../time_zones.dart';
 import 'energy.dart';
 
 /// Where a suggestion candidate came from.
-enum ActivitySource { task, nudge, template, teachingPrep, deadline, paper }
+enum ActivitySource {
+  task,
+  nudge,
+  template,
+  teachingPrep,
+  deadline,
+  paper,
+
+  /// Typed in when starting a focus session, not suggested.
+  manual,
+}
 
 /// Something the suggester can propose for a free block.
 final class Activity {

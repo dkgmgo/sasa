@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sasa/main.dart';
 import 'package:sasa/src/category_style.dart';
 import 'package:sasa/src/device_settings.dart';
+import 'package:sasa/src/focus/focus_picker.dart';
 import 'package:sasa/src/stats/stats_screen.dart';
 import 'package:sasa/src/theme/shapes.dart';
 import 'package:sasa_core/sasa_core.dart';
@@ -349,6 +350,107 @@ void main() {
       // Blog and reading tie as 30-min chunks; the id breaks the tie.
       expect(find.text('Write blog'), findsOneWidget);
       expect(find.text('30 min of 1 h'), findsOneWidget);
+    });
+
+    testWidgets('Focus on: start a chosen task while busy', (tester) async {
+      await start(
+        tester,
+        at: p(9, 14, 30), // In the lecture: "I'm free" would say busy.
+        rules: const [
+          phdRule,
+          MappingRule(
+            field: MatchField.list,
+            pattern: 'Thesis',
+            categoryId: 'research',
+          ),
+        ],
+      );
+      await tester.tap(find.byTooltip('Focus on…'));
+      await tester.pumpAndSettle();
+      Finder sheet(String text) => find.descendant(
+        of: find.byType(FocusPickerSheet),
+        matching: find.text(text),
+      );
+      expect(find.text('Tasks'), findsOneWidget);
+      expect(find.text('Routines'), findsOneWidget);
+      expect(sheet('Review paper'), findsOneWidget);
+      expect(find.text('Research · 1 h 30 · Today 18:00'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'review');
+      await tester.pumpAndSettle();
+      expect(sheet('Someday'), findsNothing);
+      expect(find.text('Deep research block'), findsNothing);
+
+      await tester.tap(sheet('Review paper'));
+      await tester.pumpAndSettle();
+      expect(find.text('How long?'), findsOneWidget);
+      await tester.tap(find.text('25 min'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start'));
+      await settle(tester);
+      expect(find.text('25:00'), findsOneWidget);
+      final s = (await loggedState()).activeSessions.values.single;
+      expect(s.activityId, 'task:Review paper');
+      expect(s.categoryId, 'research');
+      expect(s.plannedMin, 25);
+
+      // Back on Today, the button shows the running session instead.
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.byTooltip('Focus on…'), findsNothing);
+      expect(find.text('Focus · 25 min left'), findsOneWidget);
+    });
+
+    testWidgets('Focus on: something else, typed in', (tester) async {
+      await start(tester);
+      await tester.tap(find.byTooltip('Focus on…'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Slides for Friday');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nothing matches: start it as something else.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Something else'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, 'What will you do?'),
+            )
+            .controller!
+            .text,
+        'Slides for Friday',
+      );
+      await tester.tap(find.text('Writing/Blog'));
+      await tester.pumpAndSettle();
+      // The category's own length is picked.
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '1 h'))
+            .selected,
+        isTrue,
+      );
+      await tester.tap(find.text('Start'));
+      await settle(tester);
+      final s = (await loggedState()).activeSessions.values.single;
+      expect(s.activityId, startsWith('manual:'));
+      expect(s.title, 'Slides for Friday');
+      expect(s.categoryId, 'writing');
+      expect(s.plannedMin, 60);
+    });
+
+    testWidgets('Focus on: Back returns to the list', (tester) async {
+      await start(tester);
+      await tester.tap(find.byTooltip('Focus on…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Write blog'));
+      await tester.pumpAndSettle();
+      expect(find.text('How long?'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Routines'), findsOneWidget);
+      expect((await loggedState()).activeSessions, isEmpty);
     });
 
     testWidgets('the unclassified card opens the inbox', (tester) async {

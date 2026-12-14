@@ -38,8 +38,13 @@ android {
         }
     }
 
+    // `-P sasaDev=true`: a test build installed next to the real app, with
+    // its own id, name and data.
+    val sasaDev = project.hasProperty("sasaDev")
+
     defaultConfig {
-        applicationId = "fr.dkgmgo.sasa"
+        applicationId = if (sasaDev) "fr.dkgmgo.sasa.dev" else "fr.dkgmgo.sasa"
+        manifestPlaceholders["appLabel"] = if (sasaDev) "Sasa dev" else "Sasa"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

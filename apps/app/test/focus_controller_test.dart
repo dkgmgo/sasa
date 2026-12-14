@@ -117,6 +117,35 @@ void main() {
     expect(paper.status, PaperStatus.reading);
   });
 
+  test('start on a chosen activity for a chosen length', () async {
+    final data = await openData();
+    final f = FocusController(data: data, clock: clock, notifier: notifier);
+    final writing = defaultCategories()[2];
+    await f.startActivity(
+      manualFocusActivity(id: 'u1', title: 'Slides', category: writing),
+      plannedMin: 25,
+    );
+    expect(f.run!.timer.plannedMin, 25);
+    final active = (await logged(data)).activeSessions.values.single;
+    expect(active.activityId, 'manual:u1');
+    expect(active.categoryId, 'writing');
+    expect(active.title, 'Slides');
+    expect(active.plannedMin, 25);
+    expect(
+      () => f.startActivity(suggestion.activity, plannedMin: 25),
+      throwsStateError,
+    );
+  });
+
+  test('a length of zero is refused', () async {
+    final f = FocusController(data: await openData(), clock: clock);
+    expect(
+      () => f.startActivity(suggestion.activity, plannedMin: 0),
+      throwsArgumentError,
+    );
+    expect(f.active, isFalse);
+  });
+
   test('just 10 min, extend, then done with a note', () async {
     final data = await openData();
     final f = FocusController(data: data, clock: clock, notifier: notifier);

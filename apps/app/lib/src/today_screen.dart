@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'category_style.dart';
 import 'focus/focus_controller.dart';
+import 'focus/focus_picker.dart';
 import 'focus/focus_screen.dart';
 import 'nudges/nudge_controller.dart';
 import 'nudges/nudges_card.dart';
@@ -309,8 +310,9 @@ List<(IconData, String)> loadErrors(TodayController c) {
   ];
 }
 
-/// "I'm free": suggestions for the free time now. While a focus session
-/// runs, it shows the session instead and opens its timer.
+/// "I'm free": suggestions for the free time now, with a smaller "Focus
+/// on…" button beside it to start on something chosen directly. While a
+/// focus session runs, both give way to the session, which opens its timer.
 class ImFreeButton extends StatelessWidget {
   const ImFreeButton({
     super.key,
@@ -340,15 +342,33 @@ class ImFreeButton extends StatelessWidget {
           ),
         );
       }
-      return FloatingActionButton.extended(
-        onPressed: () => openSuggestions(
-          context,
-          suggest: suggest,
-          focus: focus,
-          zone: zone,
-        ),
-        icon: const Icon(Icons.bolt),
-        label: const Text("I'm free"),
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'focus-on',
+            tooltip: 'Focus on…',
+            onPressed: () => openFocusPicker(
+              context,
+              data: suggest.data,
+              today: suggest.today,
+              focus: focus,
+            ),
+            child: const Icon(Icons.play_arrow),
+          ),
+          const SizedBox(width: 12),
+          FloatingActionButton.extended(
+            heroTag: 'im-free',
+            onPressed: () => openSuggestions(
+              context,
+              suggest: suggest,
+              focus: focus,
+              zone: zone,
+            ),
+            icon: const Icon(Icons.bolt),
+            label: const Text("I'm free"),
+          ),
+        ],
       );
     },
   );

@@ -49,12 +49,23 @@ final class FocusController extends ChangeNotifier {
   String? get error => _error;
 
   /// Starts [s]: its planned time, or [justStartMin] when [justTen].
-  Future<void> start(Suggestion s, {bool justTen = false}) async {
+  Future<void> start(Suggestion s, {bool justTen = false}) => startActivity(
+    s.activity,
+    plannedMin: justTen ? min(justStartMin, s.plannedMin) : s.plannedMin,
+  );
+
+  /// Starts [activity] for [plannedMin] minutes (more than zero), without
+  /// a suggestion: the user picked it.
+  Future<void> startActivity(
+    Activity activity, {
+    required int plannedMin,
+  }) async {
     if (_run != null) throw StateError('A focus session is already running');
+    if (plannedMin <= 0) throw ArgumentError('plannedMin must be > 0');
     final run = FocusRun.start(
       sessionId: uuidV4(_random),
-      activity: s.activity,
-      plannedMin: justTen ? min(justStartMin, s.plannedMin) : s.plannedMin,
+      activity: activity,
+      plannedMin: plannedMin,
       now: clock.now(),
       pomodoro: _pomodoro,
     );
@@ -64,7 +75,7 @@ final class FocusController extends ChangeNotifier {
     // A session on a queued paper: it is now being read.
     final state = data.snapshot?.state;
     if (state != null) {
-      if (readingStartedBy(s.activity, state) case final change?) {
+      if (readingStartedBy(activity, state) case final change?) {
         await _append(change);
       }
     }

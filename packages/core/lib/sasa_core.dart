@@ -16,6 +16,7 @@ export 'src/config/reading_settings.dart';
 export 'src/config/suggester_weights.dart';
 export 'src/display.dart';
 export 'src/focus/focus.dart';
+export 'src/focus/focus_choices.dart';
 export 'src/free_blocks.dart';
 export 'src/greeting.dart';
 export 'src/inbox.dart';

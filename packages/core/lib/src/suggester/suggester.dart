@@ -691,6 +691,7 @@ int _sourceRank(ActivitySource s) => switch (s) {
   ActivitySource.nudge => 3,
   ActivitySource.paper => 4,
   ActivitySource.template => 5,
+  ActivitySource.manual => 6,
 };
 
 /// Orders suggestions best first. Ties (within 1e-9) go to: tasks before
